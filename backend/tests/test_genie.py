@@ -154,7 +154,7 @@ def test_confirm_button(engine, chat):
 def test_reload_restores_a_waiting_preview(chat):
     user = chat()
     preview = only(user.say("dosa", ADD, PREVIEW, "Order?"), "preview")[0]
-    read = lambda: httpx.get(user.url, headers=user.headers).json()  # noqa: E731
+    read = lambda: httpx.get(user.url, headers=user.headers).json()
     assert read()["preview"] == preview
     # Changed outside the chat: the old preview must not come back.
     items = user.url.replace("/chat", "/cart/items/D0001")
@@ -218,6 +218,21 @@ def test_one_yes_cannot_pay_for_two_orders(engine, chat, fake):
     assert orders(engine) == before + 1
 
 
+def test_usual_order_still_needs_a_yes(engine, chat, fake):
+    before = orders(engine)
+    user = chat()
+    usual = [("get_usual_order", {})]
+    events = user.say("my usual", usual, "You have none yet")
+    assert only(events, "tool_end")[0]["summary"] == "No usual order yet"
+    for _ in range(2):
+        user.say("dosa", ADD, PREVIEW, "Order?")
+        user.say("yes", PLACE, "Done")
+    events = user.say("my usual", usual, ADD, PREVIEW, PLACE, "Order?")
+    assert only(events, "tool_end")[0]["summary"].startswith("Found your usual from")
+    assert "[not_confirmed]" in fake.results()[0]["error"]
+    assert orders(engine) == before + 2
+
+
 def test_changing_the_cart_uses_up_the_yes(engine, chat, fake):
     before = orders(engine)
     user = chat()
@@ -254,7 +269,7 @@ def test_model_never_sees_confirmation_ids_or_place_order_arguments(chat, fake):
         assert confirmation_id not in repr(request)
         place = next(t for t in request.tools if t.name == "place_order")
         assert place.parameters_json_schema["properties"] == {}
-        assert len(request.tools) == 9
+        assert len(request.tools) == 10
 
 
 def test_allergen_and_unknown_tools_are_refused(chat, fake):
@@ -408,7 +423,7 @@ def test_one_message_at_a_time(chat, fake):
     assert started.wait(10)
     second = user.post(message="two")
     assert (second.status_code, second.json()["error"]["code"]) == (409, "chat_busy")
-    read = lambda: httpx.get(user.url, headers=user.headers).json()  # noqa: E731
+    read = lambda: httpx.get(user.url, headers=user.headers).json()
     assert read()["answering"] is True
     release.set()
     first.join(20)
@@ -460,8 +475,20 @@ def test_login_and_key_are_needed(chat, monkeypatch):
 
 @pytest.mark.parametrize(
     "text",
-    "yes|Yes!|ok go ahead|haan ji|हाँ|हाँ, कर दो|theek hai|kar do, confirm|"
-    "place the order|that's right, yes|👍|Yes, place the order.".split("|"),
+    [
+        "yes",
+        "Yes!",
+        "ok go ahead",
+        "haan ji",
+        "हाँ",
+        "हाँ, कर दो",
+        "theek hai",
+        "kar do, confirm",
+        "place the order",
+        "that's right, yes",
+        "👍",
+        "Yes, place the order.",
+    ],
 )
 def test_clear_yes(text):
     assert is_clear_yes(text)
@@ -469,8 +496,24 @@ def test_clear_yes(text):
 
 @pytest.mark.parametrize(
     "text",
-    "no|nahi|not ok|yes but no onions|yes, make it two|ok?|ok cancel|thanks|ha ha|"
-    "looks good|don't place it|do not order|wait|hmm|1|".split("|"),
+    [
+        "no",
+        "nahi",
+        "not ok",
+        "yes but no onions",
+        "yes, make it two",
+        "ok?",
+        "ok cancel",
+        "thanks",
+        "ha ha",
+        "looks good",
+        "don't place it",
+        "do not order",
+        "wait",
+        "hmm",
+        "1",
+        "",
+    ],
 )
 def test_not_a_clear_yes(text):
     assert not is_clear_yes(text)

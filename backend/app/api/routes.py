@@ -23,6 +23,7 @@ from app.schemas import (
     SearchOut,
     SignupIn,
     TokenOut,
+    UsualOut,
 )
 from app.services import auth, cart, catalog, limits, orders, profile
 
@@ -159,6 +160,11 @@ def list_orders(
     offset: Annotated[int, Query(ge=0, le=1_000_000)] = 0,
 ) -> OrdersOut:
     return orders.list_orders(db, user, limit, offset, now)
+
+
+@router.get("/orders/usual", tags=["orders"])
+def usual_order(user: CurrentUser, db: Db, now: Now) -> UsualOut:
+    return orders.usual_order(db, user, now)
 
 
 @router.get("/orders/{order_id}", tags=["orders"])

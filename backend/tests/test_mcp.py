@@ -64,7 +64,7 @@ def test_tools_and_schemas(server, token_for):
 
     tools, instructions = with_client(server, token_for(), action)
     by_name = {t.name: t for t in tools}
-    assert set(by_name) == REQUIRED | {"update_cart_item"}
+    assert set(by_name) == REQUIRED | {"update_cart_item", "get_usual_order"}
     for tool in tools:
         assert tool.description
         assert tool.input_schema["type"] == "object"
@@ -76,7 +76,13 @@ def test_tools_and_schemas(server, token_for):
         )
     assert by_name["place_order"].input_schema["required"] == ["confirmation_id"]
     read_only = {n for n, t in by_name.items() if t.annotations.read_only_hint}
-    assert read_only == {"search_restaurants", "get_menu", "view_cart", "track_order"}
+    assert read_only == {
+        "search_restaurants",
+        "get_menu",
+        "get_usual_order",
+        "view_cart",
+        "track_order",
+    }
     assert "yes" in instructions
 
 
@@ -121,6 +127,21 @@ def test_unknown_arguments_are_refused(server, token_for):
         )
         assert isinstance(refused, str) and "address" in refused
         assert len((await call("view_cart"))["items"]) == 1
+
+    with_client(server, token_for(), action)
+
+
+def test_usual_order(server, token_for):
+    async def action(call, _):
+        assert (await call("get_usual_order"))["restaurant"] is None
+        for _ in range(2):
+            await call("add_to_cart", dish_id="D0001", quantity=2)
+            shown = await call("preview_order")
+            await call("place_order", confirmation_id=shown["confirmation_id"])
+        usual = await call("get_usual_order")
+        assert usual["can_order_now"] and usual["restaurant"]["id"] == "R001"
+        assert [(i["dish_id"], i["quantity"]) for i in usual["items"]] == [("D0001", 2)]
+        assert (await call("view_cart"))["items"] == []  # it only suggests
 
     with_client(server, token_for(), action)
 

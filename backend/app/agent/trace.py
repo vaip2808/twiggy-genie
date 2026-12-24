@@ -37,6 +37,11 @@ def describe(name: str, arguments: dict, result: dict, error: str | None) -> str
             return f"Prepared a preview: ₹{result['total']}"
         case "place_order":
             return "Placed the order"
+        case "get_usual_order":
+            restaurant = result["restaurant"]
+            if restaurant is None:
+                return "No usual order yet"
+            return f"Found your usual from {restaurant['name']}"
         case "track_order":
             return f"Checked the order: {result['status']}"
         case "cancel_order":

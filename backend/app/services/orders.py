@@ -7,6 +7,7 @@ prompt or client can skip them.
 
 import secrets
 import uuid
+from collections import Counter
 from datetime import datetime, timedelta
 
 from sqlalchemy import func, select
@@ -15,15 +16,38 @@ from sqlalchemy.orm import Session, selectinload
 from app.config import get_settings
 from app.domain import HIGH_VALUE_LIMIT, OrderStatus
 from app.errors import Conflict, DomainError, NotFound
-from app.models import Cart, Confirmation, Order, OrderEvent, OrderItem, User
-from app.schemas import LineItem, OrderEventOut, OrderOut, OrdersOut, PreviewOut
+from app.models import (
+    Cart,
+    Confirmation,
+    Dish,
+    Order,
+    OrderEvent,
+    OrderItem,
+    Restaurant,
+    User,
+)
+from app.schemas import (
+    CartLine,
+    LineItem,
+    OrderEventOut,
+    OrderOut,
+    OrdersOut,
+    PreviewOut,
+    UsualOut,
+)
 from app.services.cart import cart_eta, cart_total, check_can_order
 from app.services.catalog import restaurant_out
 from app.services.confirmations import cancel_open_confirmations, lock_user
+from app.services.dietary import blocked_reasons
+from app.services.hours import is_open_now
 
 ACCEPTED_AFTER = 1  # minutes
 PREPARING_AFTER = 5
 CANCELLABLE = (OrderStatus.PLACED, OrderStatus.ACCEPTED)
+FINISHED = (OrderStatus.DELIVERED, OrderStatus.CANCELLED)
+
+USUAL_AFTER = 2  # orders from one restaurant
+USUAL_LOOKS_AT = 50  # latest orders
 
 
 def _orderable_cart(db: Session, user: User, now: datetime) -> Cart:
@@ -292,6 +316,52 @@ def list_orders(
         limit=limit,
         offset=offset,
         orders=[_order_out(o, now) for o in orders],
+    )
+
+
+def usual_order(db: Session, user: User, now: datetime) -> UsualOut:
+    """What the user orders most, from the restaurant in their city they use most.
+
+    Only suggests: the dishes still go through the cart, a preview and a yes.
+    """
+    past = db.scalars(
+        select(Order)
+        .join(Restaurant, Restaurant.id == Order.restaurant_id)
+        .where(
+            Order.user_id == user.id,
+            Restaurant.city == user.city,
+            ~Order.events.any(OrderEvent.status == OrderStatus.CANCELLED),
+        )
+        .options(selectinload(Order.items))
+        .order_by(Order.placed_at.desc(), Order.id)
+        .limit(USUAL_LOOKS_AT)
+    ).all()
+    # Counter keeps the newest first among equals.
+    top = Counter(o.restaurant_id for o in past).most_common(1)
+    if not top or top[0][1] < USUAL_AFTER:
+        return UsualOut(
+            restaurant=None, times_ordered=0, items=[], total=0, can_order_now=False
+        )
+    restaurant_id, times = top[0]
+    baskets = Counter(
+        tuple((i.dish_id, i.quantity) for i in o.items)
+        for o in past
+        if o.restaurant_id == restaurant_id
+    )
+    items = []
+    for dish_id, quantity in baskets.most_common(1)[0][0]:
+        dish = db.get(Dish, dish_id)
+        line = _line(dish.id, dish.name, dish.price, quantity)
+        reasons = blocked_reasons(dish, user.diet, user.allergens)
+        items.append(CartLine(**line.model_dump(), blocked_reasons=reasons))
+    restaurant = db.get(Restaurant, restaurant_id)
+    return UsualOut(
+        restaurant=restaurant_out(restaurant, now),
+        times_ordered=times,
+        items=items,
+        total=sum(i.line_total for i in items),
+        can_order_now=is_open_now(restaurant, now)
+        and not any(i.blocked_reasons for i in items),
     )
 
 

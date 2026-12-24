@@ -280,6 +280,20 @@ class OrdersOut(BaseModel):
     orders: list[OrderOut]
 
 
+class UsualOut(BaseModel):
+    """At today's prices, and checked against today's profile."""
+
+    restaurant: RestaurantOut | None = Field(
+        description="Null if the user has no usual order yet"
+    )
+    times_ordered: int = Field(description="Orders from this restaurant")
+    items: list[CartLine]
+    total: int
+    can_order_now: bool = Field(
+        description="False if the restaurant is closed or a dish is blocked"
+    )
+
+
 class ChatIn(_Input):
     """Either a message, or `confirm` when the user presses the Confirm button."""
 

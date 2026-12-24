@@ -29,6 +29,7 @@ from app.schemas import (
     PreviewOut,
     Quantity,
     SearchOut,
+    UsualOut,
 )
 from app.services import cart, catalog, orders
 
@@ -184,6 +185,14 @@ def build_server() -> MCPServer:
         blocked_reasons says why the others don't fit the user's profile."""
         with _as_user(ctx) as (session, user, now):
             return catalog.get_menu(session, user, restaurant_id, now)
+
+    @tool(READ)
+    def get_usual_order(ctx: Context) -> UsualOut:
+        """What this user usually orders, for requests like "my usual". It only
+        suggests: add the dishes with add_to_cart, then preview_order. Skip dishes
+        with blocked_reasons and say why. restaurant is null if there is no usual."""
+        with _as_user(ctx) as (session, user, now):
+            return orders.usual_order(session, user, now)
 
     @tool(CHANGE)
     def add_to_cart(ctx: Context, dish_id: DishId, quantity: Quantity = 1) -> CartOut:
