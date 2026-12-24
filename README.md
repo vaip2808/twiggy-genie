@@ -101,7 +101,8 @@ Invoke-RestMethod -Uri "http://127.0.0.1:8000/api/restaurants?veg=true&max_price
 
 - `diet`: `veg`, `jain`, `eggetarian` or `nonveg`
 - `allergens`: `dairy`, `egg`, `gluten`, `peanut`, `shellfish`, `soy`, `tree_nut`
-- `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune
+- `city`: Bengaluru, Mumbai, Delhi, Hyderabad, Chennai or Pune. Bangalore, Bombay, New Delhi,
+  Madras and Poona work too.
 
 ## API
 
@@ -120,6 +121,8 @@ Everything except signup, login and the test token needs `Authorization: Bearer 
 | `POST /api/orders/preview` | Check the cart and get a `confirmation_id` |
 | `POST /api/orders` | Place the order: `confirmation_id`, `confirm_high_value` |
 | `GET /api/orders`, `GET /api/orders/{id}` | Order history and tracking |
+| `GET /api/orders/usual` | What you order most, checked against today's prices, hours and your profile |
+| `GET /api/orders/{id}/events` | Live tracking: each new status is pushed as a server-sent event |
 | `POST /api/orders/{id}/cancel` | Cancel, before preparation starts |
 
 Errors look like `{"error": {"code": "dish_blocked", "message": "..."}}`. The codes are
@@ -139,6 +142,7 @@ signup or login. The token decides whose cart and orders are used.
 | `preview_order` | Shows the order and returns a `confirmation_id` |
 | `place_order` | Needs that `confirmation_id` |
 | `track_order`, `cancel_order` | Follow or cancel an order |
+| `get_usual_order` | What the user orders most, for "my usual". It only suggests |
 
 Refused calls return an error starting with a stable code, such as `[dish_blocked]`.
 
@@ -218,6 +222,20 @@ message. "Yes, but make it two" isn't a clear yes. One yes allows one attempt, a
 cart needs a new preview, and orders above ₹2,000 need a second yes in another message. The
 model never sees confirmation ids, so it can't make one up.
 
+**Your usual.** After two orders from one restaurant, the chat offers "Your usual from ...?",
+and "my usual" works in any message. It is the basket you repeat most at the restaurant in
+your city that you use most. Cancelled orders don't count. It still needs a preview and a yes.
+
+**Live tracking.** While an order is on its way, each new status appears in the chat. If the
+connection drops, the page checks the order once and reconnects.
+
+**Voice.** The microphone button takes English or Hindi and sends when you stop talking.
+Genie reads the reply aloud, unless you turn that off. A spoken yes goes through the same
+check as a typed one. This uses the browser's own speech features, so it costs nothing, but
+the button only appears in browsers that support it, and the browser may send the recording
+to its maker to turn it into text. Our server only receives the text. It was tested with
+simulated speech.
+
 **What Gemini receives:** the chat, the user's city, diet, allergens and budget, and tool
 results, which include the delivery address in previews and orders. It never receives
 passwords, tokens or restaurant descriptions.
@@ -253,7 +271,7 @@ header it fills with the visitor's address, or all visitors share one limit.
 
 ## Evals
 
-`evals/run.py` puts all 40 sample intents and 6 extra cases through the real Genie: a fresh
+`evals/run.py` puts all 40 sample intents and 11 extra cases through the real Genie: a fresh
 user from `/api/eval/token`, chat through `/api/chat`, and real Gemini. A scripted customer
 says yes to previews. The clock is fixed at 20:00 in India.
 
@@ -262,7 +280,7 @@ cd backend
 .venv\Scripts\python -m evals.run my-run
 ```
 
-It needs a Gemini key, uses about 220 to 250 requests, and continues where it stopped if
+It needs a Gemini key, uses about 250 to 270 requests, and continues where it stopped if
 the quota runs out.
 
 ### Results
@@ -309,7 +327,9 @@ code replaces replies without words. Request 34 is still open.
   this, after checking every dish and restaurant named. The notes are in
   [`final.json`](backend/evals/results/final.json).
 - We fixed problems found on these same requests, so new ones may score lower.
-- The deployment code was added after the final run. It does not change how Genie works.
+- The usual order, live tracking and voice were added after the final run, with one new tool
+  and three new lines in Genie's prompt. The table doesn't cover them, or the five newer
+  extra cases (X7 to X11).
 - Each version ran once, and the model varies: 12 and 26 passed, failed, then passed.
 - We corrected the scorer after the baseline (it wrongly wanted spicy food in four cases and
   accepted the X4 swap) and rescored every run the same way.

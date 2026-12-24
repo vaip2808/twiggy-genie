@@ -83,8 +83,22 @@ reach a model. The delivery address comes only from the profile, and no tool can
 - Each change to a cart, profile or order first locks the user's row, so two requests at
   once can't order twice.
 - The database also checks its own values, such as cities, allergens and quantities.
+- The usual order is worked out from past orders each time, so there is no separate record of
+  a user's tastes to keep correct or to delete.
 - Order status is worked out from the time since the order was placed, so no background job
   is needed and a restart loses nothing.
+
+## Live tracking
+
+`/api/orders/{id}/events` stays open and sends each new status. The server looks at the order
+every 2 seconds, and checks the user's token each time, so logging out ends the stream. The
+page asks again and reconnects if the connection drops, which happens whenever the free host
+restarts. Updates are shown in the chat but aren't stored in it or sent to Gemini.
+
+## Voice
+
+The browser turns speech into text and text into speech, so the server never receives audio.
+A spoken message is sent like a typed one, which means that a spoken yes can't skip a rule.
 
 ## One eval failure, and what changed
 
@@ -118,4 +132,6 @@ needs no cross-origin rules. It is stateless: chats, carts and rate limits are i
   neither.
 - The web app keeps its token in the browser's local storage. A script injected into the
   page could read it, so the app never renders chat or restaurant text as HTML.
+- Each open tracking stream reads the database every 2 seconds. Many at once would need a
+  shared notification instead.
 - There is no password reset or email verification.
