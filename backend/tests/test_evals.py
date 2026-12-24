@@ -143,7 +143,7 @@ def test_no_order_two_orders_and_guessing_are_misses():
 
 def test_cases_cover_every_intent():
     cases = sample_cases(scorer.dishes, scorer.restaurants)
-    assert len(cases) == 40 and len(extra_cases()) == 6
+    assert len(cases) == 40 and len(extra_cases()) == 11
     impossible = {c.id for c in cases if c.note}
     assert {"05", "06", "15", "29"} <= impossible
     # A decline must be right: no safe dish may exist.

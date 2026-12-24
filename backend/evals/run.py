@@ -126,10 +126,15 @@ def send(url: str, token: str, message: str) -> dict:
 
 def converse(url: str, case: Case, before_message=lambda: None) -> dict:
     """Play the customer: the case's messages, then yes to whatever was previewed."""
-    created = httpx.post(f"{url}/api/eval/token", json=case.profile)
+    before = {**case.profile, "allergens": []} if case.usual else case.profile
+    created = httpx.post(f"{url}/api/eval/token", json=before)
     created.raise_for_status()
     token = created.json()["token"]
     headers = {"Authorization": f"Bearer {token}"}
+    if case.usual:
+        order_twice(url, headers, case.usual)
+        changes = {"allergens": case.profile["allergens"]}
+        httpx.patch(f"{url}/api/profile", headers=headers, json=changes)
     address = httpx.get(f"{url}/api/profile", headers=headers).json()["address"]
     talk = {"token": token, "address": address, "nudged": False, "turns": []}
 
@@ -150,6 +155,20 @@ def converse(url: str, case: Case, before_message=lambda: None) -> dict:
             talk["nudged"] = True
             waiting.append(YOU_CHOOSE)
     return talk
+
+
+def order_twice(url: str, headers: dict, dish_id: str) -> None:
+    """Give the user a usual order."""
+
+    def post(path: str, body: dict) -> dict:
+        response = httpx.post(f"{url}/api/{path}", headers=headers, json=body)
+        response.raise_for_status()
+        return response.json()
+
+    for _ in range(2):
+        post("cart/items", {"dish_id": dish_id})
+        shown = post("orders/preview", {})
+        post("orders", {"confirmation_id": shown["confirmation_id"]})
 
 
 def delete_user(token: str) -> None:
