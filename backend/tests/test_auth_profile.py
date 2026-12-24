@@ -162,3 +162,12 @@ def test_moving_city_drops_the_old_address_and_location(client, signup):
     moved = client.patch("/api/profile", headers=headers, json={"city": "Delhi"}).json()
     assert moved["address"] is None
     assert (moved["lat"], moved["lng"]) == CITY_CENTRES["Delhi"]
+
+
+@pytest.mark.parametrize(
+    ("typed", "city"),
+    [("Bangalore", "Bengaluru"), (" bombay ", "Mumbai"), ("New Delhi", "Delhi")],
+)
+def test_other_names_for_a_city(client, login_as, typed, city):
+    headers = login_as(city=typed)
+    assert client.get("/api/profile", headers=headers).json()["city"] == city

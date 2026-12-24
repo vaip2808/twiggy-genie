@@ -13,12 +13,20 @@ from pydantic import (
     model_validator,
 )
 
-from app.domain import CITY_CENTRES, MAX_QUANTITY, Diet, OrderStatus, VegType
+from app.domain import (
+    CITY_ALIASES,
+    CITY_CENTRES,
+    MAX_QUANTITY,
+    Diet,
+    OrderStatus,
+    VegType,
+)
 
 
 def _canonical_city(value: object) -> object:
     if isinstance(value, str):
-        return {c.lower(): c for c in CITY_CENTRES}.get(value.strip().lower(), value)
+        names = {c.lower(): c for c in CITY_CENTRES} | CITY_ALIASES
+        return names.get(value.strip().lower(), value)
     return value
 
 

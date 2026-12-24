@@ -39,3 +39,11 @@ CITY_CENTRES: dict[str, tuple[float, float]] = {
     "Chennai": (13.0827, 80.2707),
     "Pune": (18.5204, 73.8567),
 }
+# Other names people use for them.
+CITY_ALIASES = {
+    "bangalore": "Bengaluru",
+    "bombay": "Mumbai",
+    "new delhi": "Delhi",
+    "madras": "Chennai",
+    "poona": "Pune",
+}
