@@ -370,6 +370,11 @@ legend {
   border-left: 4px solid var(--chilli);
   background: #fbeceb;
 }
+.update {
+  padding-left: 0.875rem;
+  border-left: 4px solid var(--turmeric);
+  font-weight: 600;
+}
 .steps {
   color: var(--ink-soft);
   font-size: 0.9375rem;
@@ -411,6 +416,7 @@ legend {
 }
 .composer {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.75rem;
   align-items: end;
   width: 100%;
@@ -431,6 +437,40 @@ legend {
 .composer .button-primary {
   min-height: 3.125rem;
   border-radius: 0.75rem;
+}
+
+.mic {
+  display: grid;
+  place-items: center;
+  width: 3.125rem;
+  height: 3.125rem;
+  border: 2px solid var(--brinjal);
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--brinjal);
+}
+.mic[aria-pressed="true"] {
+  border-color: var(--chilli);
+  background: var(--chilli);
+  color: var(--white);
+}
+.voice {
+  display: flex;
+  flex-wrap: wrap;
+  flex-basis: 100%;
+  gap: 0.25rem 1.25rem;
+  align-items: center;
+  font-size: 0.9375rem;
+}
+.voice > p,
+.voice > small {
+  flex-basis: 100%;
+}
+.voice > p {
+  color: var(--chilli);
+}
+.voice > small {
+  color: var(--ink-soft);
 }
 
 /* Order preview */

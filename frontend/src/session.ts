@@ -8,7 +8,15 @@ import {
 } from "react";
 
 import { type Api, ApiError } from "./api";
-import type { Cart, ChatEvent, ChatHistory, Order, Preview } from "./types";
+import type {
+  Cart,
+  ChatEvent,
+  ChatHistory,
+  Order,
+  OrderStatus,
+  Preview,
+  Usual,
+} from "./types";
 
 export interface Step {
   id: number;
@@ -19,7 +27,8 @@ export interface Step {
 export type Entry =
   | { kind: "user"; text: string }
   | { kind: "genie"; text: string; steps: Step[] }
-  | { kind: "notice"; text: string };
+  | { kind: "notice"; text: string }
+  | { kind: "update"; text: string }; // the order moved on
 
 export interface State {
   loaded: boolean;
@@ -30,6 +39,7 @@ export interface State {
   /** The user said yes once; orders above ₹2,000 need another. */
   askedAgain: boolean;
   order: Order | null;
+  usual: Usual | null;
 }
 
 export const initialState: State = {
@@ -40,10 +50,18 @@ export const initialState: State = {
   preview: null,
   askedAgain: false,
   order: null,
+  usual: null,
 };
 
 export type Action =
-  | { type: "loaded"; history: ChatHistory; cart: Cart; order: Order | null }
+  | {
+      type: "loaded";
+      history: ChatHistory;
+      cart: Cart;
+      order: Order | null;
+      usual: Usual | null;
+    }
+  | { type: "usual"; usual: Usual | null }
   | { type: "synced"; history: ChatHistory; cart: Cart }
   | { type: "sent"; text: string }
   | { type: "unsent" }
@@ -60,6 +78,7 @@ const RUNNING: Record<string, string> = {
   get_menu: "Reading the menu",
   add_to_cart: "Adding to the cart",
   update_cart_item: "Updating the cart",
+  get_usual_order: "Looking up your usual",
   view_cart: "Checking the cart",
   preview_order: "Preparing a preview",
   place_order: "Placing the order",
@@ -72,6 +91,7 @@ const DONE: Record<string, string> = {
   get_menu: "Read the menu",
   add_to_cart: "Updated the cart",
   update_cart_item: "Updated the cart",
+  get_usual_order: "Looked up your usual",
   view_cart: "Checked the cart",
   preview_order: "Prepared a preview",
   place_order: "Tried to place the order",
@@ -95,11 +115,36 @@ function fromHistory(history: ChatHistory): Entry[] {
   );
 }
 
-/** Change the reply being written, which is always the last entry. */
+/** Where the newest reply is. Order updates can arrive below it while it is written. */
+export const replyIndex = (entries: Entry[]) =>
+  entries.findLastIndex((e) => e.kind === "genie");
+
+/** Change the reply being written. */
 function reply(state: State, change: (e: Entry & { kind: "genie" }) => Entry): State {
-  const last = state.entries.at(-1);
-  if (last?.kind !== "genie") return state;
-  return { ...state, entries: [...state.entries.slice(0, -1), change(last)] };
+  const index = replyIndex(state.entries);
+  const entry = state.entries[index];
+  if (entry?.kind !== "genie") return state;
+  return { ...state, entries: state.entries.with(index, change(entry)) };
+}
+
+const UPDATE_TEXT: Record<OrderStatus, (order: Order) => string> = {
+  PLACED: (o) => `Your order from ${o.restaurant_name} is placed.`,
+  ACCEPTED: (o) => `${o.restaurant_name} accepted your order.`,
+  PREPARING: () => "Your food is being prepared.",
+  OUT_FOR_DELIVERY: () => "Your food is on its way.",
+  DELIVERED: () => "Your food has been delivered. Enjoy!",
+  CANCELLED: () => "Your order was cancelled.",
+};
+
+/** Show the order's new status, and write what changed in the chat. */
+function onOrder(state: State, order: Order): State {
+  if (state.order?.id !== order.id) return { ...state, order };
+  const known = state.order.events;
+  if (order.events.length < known.length) return state; // an older answer came late
+  const updates = order.events
+    .filter((e) => !known.some((k) => k.status === e.status))
+    .map((e): Entry => ({ kind: "update", text: UPDATE_TEXT[e.status](order) }));
+  return { ...state, order, entries: [...state.entries, ...updates] };
 }
 
 function onEvent(state: State, event: ChatEvent): State {
@@ -154,7 +199,10 @@ export function reducer(state: State, action: Action): State {
         preview: action.history.preview,
         askedAgain: action.history.asked_again,
         order: action.order,
+        usual: action.usual,
       };
+    case "usual":
+      return { ...state, usual: action.usual };
     case "synced":
       return {
         ...state,
@@ -173,16 +221,17 @@ export function reducer(state: State, action: Action): State {
         ],
       };
     case "unsent":
-      return { ...state, entries: state.entries.slice(0, -2) };
+      return { ...state, entries: state.entries.toSpliced(replyIndex(state.entries) - 1, 2) };
     case "event":
       return onEvent(state, action.event);
     case "finished": {
-      const last = state.entries.at(-1);
-      const empty = last?.kind === "genie" && !last.text && !last.steps.length;
+      const index = replyIndex(state.entries);
+      const entry = state.entries[index];
+      const empty = entry?.kind === "genie" && !entry.text && !entry.steps.length;
       return {
         ...state,
         busy: false,
-        entries: empty ? state.entries.slice(0, -1) : state.entries,
+        entries: empty ? state.entries.toSpliced(index, 1) : state.entries,
       };
     }
     case "notice":
@@ -190,7 +239,7 @@ export function reducer(state: State, action: Action): State {
     case "cart":
       return { ...state, cart: action.cart };
     case "order":
-      return { ...state, order: action.order };
+      return onOrder(state, action.order);
     case "dismissed":
       return { ...state, preview: null, askedAgain: false };
     case "cleared":
@@ -198,7 +247,7 @@ export function reducer(state: State, action: Action): State {
   }
 }
 
-const TRACK_EVERY = 4000;
+const RECONNECT_AFTER = 3000;
 const CHECK_REPLY_EVERY = 2000;
 const isMoving = (order: Order | null) =>
   order !== null && order.status !== "DELIVERED" && order.status !== "CANCELLED";
@@ -226,12 +275,14 @@ export function useSession(api: Api, onSignedOut: () => void) {
 
   const load = useCallback(async () => {
     try {
-      const [history, cart, order] = await Promise.all([
+      const [history, cart, order, usual] = await Promise.all([
         api.history(),
         api.cart(),
         api.latestOrder(),
+        api.usual().catch(() => null), // only a shortcut
       ]);
-      dispatch({ type: "loaded", history, cart, order: isMoving(order) ? order : null });
+      const moving = isMoving(order) ? order : null;
+      dispatch({ type: "loaded", history, cart, order: moving, usual });
     } catch (error) {
       report(error);
     }
@@ -315,6 +366,8 @@ export function useSession(api: Api, onSignedOut: () => void) {
         act(async () => {
           await api.clearChat();
           dispatch({ type: "cleared" });
+          const usual = await api.usual().catch(() => null);
+          dispatch({ type: "usual", usual });
         }),
       sync: () => act(sync),
       load,
@@ -326,20 +379,28 @@ export function useSession(api: Api, onSignedOut: () => void) {
   return { state, actions };
 }
 
+/** The server pushes every new status. If the connection drops, ask once and reconnect. */
 function useTracking(api: Api, order: Order | null, dispatch: Dispatch<Action>) {
   const id = isMoving(order) ? order!.id : null;
   useEffect(() => {
     if (id === null) return;
-    let current = true;
-    const timer = setInterval(() => {
-      api.order(id).then(
-        (latest) => current && dispatch({ type: "order", order: latest }),
-        () => {}, // try again next time
-      );
-    }, TRACK_EVERY);
-    return () => {
-      current = false;
-      clearInterval(timer);
+    const stopped = new AbortController();
+    const show = (latest: Order) => {
+      if (!stopped.signal.aborted) dispatch({ type: "order", order: latest });
     };
+    const follow = async () => {
+      while (!stopped.signal.aborted) {
+        try {
+          await api.followOrder(id, show, stopped.signal).catch(() => {});
+          if (stopped.signal.aborted) return;
+          await new Promise((resolve) => setTimeout(resolve, RECONNECT_AFTER));
+          if (!stopped.signal.aborted) show(await api.order(id));
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 401) return;
+        }
+      }
+    };
+    void follow();
+    return () => stopped.abort();
   }, [api, id, dispatch]);
 }

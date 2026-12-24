@@ -5,6 +5,7 @@ import type {
   Order,
   Preferences,
   Profile,
+  Usual,
 } from "./types";
 
 export class ApiError extends Error {
@@ -67,6 +68,8 @@ async function json<T>(...args: Parameters<typeof send>): Promise<T> {
   return response.status === 204 ? (undefined as T) : response.json();
 }
 
+const SILENT_FOR = 40_000;
+
 type SignupFields = Preferences & { email: string; password: string };
 
 export const login = (email: string, password: string) =>
@@ -93,6 +96,28 @@ export function createApi(token: string) {
     latestOrder: async () =>
       (await call<{ orders: Order[] }>("GET", "/orders?limit=1")).orders[0] ?? null,
     order: (id: string) => call<Order>("GET", `/orders/${id}`),
+    usual: () => call<Usual>("GET", "/orders/usual"),
+    /** Calls onOrder for every new status. Returns when the server ends the stream. */
+    followOrder: async (id: string, onOrder: (order: Order) => void, signal: AbortSignal) => {
+      const connection = new AbortController();
+      const stop = () => connection.abort();
+      signal.addEventListener("abort", stop);
+      // The server sends something every 14 seconds, so silence means a dead connection.
+      let silence = setTimeout(stop, SILENT_FOR);
+      const heard = () => {
+        clearTimeout(silence);
+        silence = setTimeout(stop, SILENT_FOR);
+      };
+      try {
+        const path = `/orders/${id}/events`;
+        const response = await send("GET", path, token, undefined, connection.signal);
+        for await (const event of readEvents(response.body!, heard))
+          if (event.type === "order") onOrder(event.data);
+      } finally {
+        clearTimeout(silence);
+        signal.removeEventListener("abort", stop);
+      }
+    },
     cancelOrder: (id: string) => call<Order>("POST", `/orders/${id}/cancel`),
     chat: async (
       body: { message: string } | { confirm: string },
@@ -122,6 +147,7 @@ export type Api = ReturnType<typeof createApi>;
 /** Parse server-sent events, which can be split anywhere between chunks. */
 export async function* readEvents(
   body: ReadableStream<Uint8Array>,
+  onData?: () => void,
 ): AsyncGenerator<ChatEvent> {
   const reader = body.getReader();
   const decoder = new TextDecoder();
@@ -129,6 +155,7 @@ export async function* readEvents(
   while (true) {
     const { done, value } = await reader.read();
     if (done) return;
+    onData?.();
     buffer += decoder.decode(value, { stream: true });
     const blocks = buffer.split("\n\n");
     buffer = blocks.pop()!;

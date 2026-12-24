@@ -74,6 +74,12 @@ export interface Order {
   total: number;
   address: string;
   can_cancel: boolean;
+  events: { status: OrderStatus; at: string }[];
+}
+
+export interface Usual {
+  restaurant: Restaurant | null;
+  can_order_now: boolean;
 }
 
 export interface ChatHistory {

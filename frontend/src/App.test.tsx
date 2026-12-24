@@ -1,10 +1,10 @@
 // The whole app in a simulated browser, with a fake API that streams real event text.
-import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
-import type { Cart, ChatEvent, ChatHistory, Order, Preview } from "./types";
+import type { Cart, ChatEvent, ChatHistory, Order, OrderStatus, Preview } from "./types";
 
 const restaurant = { id: "R001", name: "Dosa Corner" };
 const line = { dish_id: "D1", name: "Masala Dosa", price: 200, quantity: 1, line_total: 200 };
@@ -35,6 +35,7 @@ const order: Order = {
   total: 200,
   address: "12 MG Road",
   can_cancel: true,
+  events: [{ status: "PLACED", at: "2026-01-15T14:30:00Z" }],
 };
 
 type Call = { method: string; path: string; body: any; token: string | null };
@@ -83,6 +84,9 @@ beforeEach(() => {
     if (method === "DELETE") return new Response(null, { status: 204 });
     if (path === "/chat") return Response.json(server.history);
     if (path === "/cart") return Response.json(server.cart);
+    if (path === "/orders/usual")
+      return Response.json({ restaurant: null, can_order_now: false });
+    if (path.endsWith("/events")) return new Response(new ReadableStream()); // stays open
     if (path.startsWith("/orders?")) return Response.json({ orders: server.orders });
     throw new Error(`unexpected request ${method} ${path}`);
   });
@@ -289,4 +293,213 @@ test("saving the profile sends only the preferences", async () => {
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.queryByText("Your profile")).toBeNull());
   expect(sent("/profile")[0]!.body).toEqual({ ...saved, allergens: ["peanut"] });
+});
+
+const at = (...statuses: OrderStatus[]): Order => ({
+  ...order,
+  status: statuses.at(-1)!,
+  events: statuses.map((status) => ({ status, at: "2026-01-15T14:30:00Z" })),
+});
+/** A connection the test can push orders into. */
+function pushable() {
+  let controller!: ReadableStreamDefaultController<Uint8Array>;
+  const body = new ReadableStream<Uint8Array>({ start: (c) => void (controller = c) });
+  return {
+    response: () => new Response(body),
+    push: (o: Order) =>
+      controller.enqueue(new TextEncoder().encode(events({ type: "order", data: o }))),
+    drop: () => controller.error(new Error("network")),
+  };
+}
+const updates = () => [...document.querySelectorAll(".update")].map((e) => e.textContent);
+
+test("order updates are pushed into the chat, each one once", async () => {
+  server.orders = [order];
+  const line = pushable();
+  server.answers["GET /orders/o1/events"] = line.response;
+  render(<App />);
+  await screen.findByText("Your order from Dosa Corner");
+  line.push(at("PLACED"));
+  line.push(at("PLACED", "ACCEPTED"));
+  expect(await screen.findByText("Dosa Corner accepted your order.")).toBeTruthy();
+  expect(screen.getByText("What do you feel like eating?")).toBeTruthy(); // still there
+  line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"));
+  await screen.findByText("Your food is on its way.");
+  line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"));
+  await screen.findByText(/has been delivered/);
+  expect(updates()).toHaveLength(4);
+});
+
+test("an update that arrives while Genie writes doesn't break the reply", async () => {
+  server.orders = [order];
+  const line = pushable();
+  const chat = pushable();
+  server.answers["GET /orders/o1/events"] = line.response;
+  server.answers["POST /chat"] = chat.response;
+  const user = userEvent.setup();
+  render(<App />);
+  await say(user, "how long?");
+  line.push(at("PLACED", "ACCEPTED"));
+  await screen.findByText("Dosa Corner accepted your order.");
+  expect(screen.getByText("Genie is thinking")).toBeTruthy();
+  chat.drop(); // before any reply: the message goes back in the box
+  await screen.findByRole("alert");
+  expect(screen.queryByText("Genie is thinking")).toBeNull();
+  expect(updates()).toEqual(["Dosa Corner accepted your order."]);
+});
+
+test("tracking carries on after the connection drops", async () => {
+  server.orders = [order];
+  const first = pushable();
+  const second = pushable();
+  const lines = [first, second];
+  server.answers["GET /orders/o1/events"] = () => lines.shift()!.response();
+  server.answers["GET /orders/o1"] = () => Response.json(at("PLACED", "ACCEPTED"));
+  render(<App />);
+  await screen.findByText("Your order from Dosa Corner");
+  first.drop();
+  const wait = { timeout: 5000 };
+  await screen.findByText("Dosa Corner accepted your order.", {}, wait);
+  await waitFor(() => expect(lines).toHaveLength(0));
+  second.push(at("PLACED", "ACCEPTED", "PREPARING"));
+  await screen.findByText("Your food is being prepared.");
+  expect(updates()).toHaveLength(2);
+}, 10_000);
+
+test("offers the usual order only when it can be ordered", async () => {
+  const usual = { restaurant, can_order_now: true };
+  server.answers["GET /orders/usual"] = () => Response.json(usual);
+  server.answers["POST /chat"] = () => stream(events(done));
+  const user = userEvent.setup();
+  const { unmount } = render(<App />);
+  await user.click(await screen.findByText("Your usual from Dosa Corner?"));
+  expect(sent("/chat")[0]!.body).toEqual({ message: "My usual, please" });
+  unmount();
+  usual.can_order_now = false;
+  render(<App />);
+  await screen.findByText("What do you feel like eating?");
+  expect(screen.queryByText(/Your usual/)).toBeNull();
+});
+
+/** A microphone that hears what the test says. */
+function fakeSpeech() {
+  const said: { text: string; lang: string }[] = [];
+  const cancel = vi.fn();
+  let mic: any;
+  class Mic {
+    constructor() {
+      mic = this;
+    }
+    start() {}
+    abort() {}
+    stop() {
+      mic.onend();
+    }
+  }
+  vi.stubGlobal("webkitSpeechRecognition", Mic);
+  vi.stubGlobal("SpeechSynthesisUtterance", class {
+    lang = "";
+    constructor(readonly text: string) {}
+  });
+  vi.stubGlobal("speechSynthesis", {
+    cancel,
+    speak: (u: { text: string; lang: string }) => said.push({ text: u.text, lang: u.lang }),
+  });
+  return {
+    said,
+    cancel,
+    lang: () => mic.lang,
+    hear: (text: string) => act(() => mic.onresult({ results: [[{ transcript: text }]] })),
+    end: () => act(() => mic.onend()),
+    fail: (error: string) =>
+      act(() => {
+        mic.onerror({ error });
+        mic.onend();
+      }),
+  };
+}
+const answer = (text: string) => () => stream(events({ type: "text", data: { text } }, done));
+
+test("a spoken message is sent and the reply is read aloud", async () => {
+  const speech = fakeSpeech();
+  server.answers["POST /chat"] = answer("**Masala Dosa** for ₹1,200.\n- Say yes?");
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Your cart");
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  expect(speech.lang()).toBe("en-IN");
+  speech.hear("a masala");
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Genie");
+  expect(box.value).toBe("a masala");
+  expect(sent("/chat")).toHaveLength(0); // not before they finish
+  speech.hear("a masala dosa");
+  speech.end();
+  await waitFor(() => expect(speech.said).toHaveLength(2));
+  expect(sent("/chat")[0]!.body).toEqual({ message: "a masala dosa" });
+  expect(speech.said.map((s) => s.text)).toEqual([
+    "Masala Dosa for 1200 rupees.",
+    "Say yes?",
+  ]);
+
+  await say(user, "typed"); // typed messages are not answered aloud
+  await waitFor(() => expect(sent("/chat")).toHaveLength(2));
+  expect(speech.said).toHaveLength(2);
+});
+
+test("a spoken yes is an ordinary message, not the Confirm button", async () => {
+  const speech = fakeSpeech();
+  server.history.preview = preview;
+  server.answers["POST /chat"] = answer("Placed");
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Check your order");
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  speech.hear("yes");
+  await user.click(screen.getByRole("button", { name: "Stop and send" }));
+  await waitFor(() => expect(sent("/chat")[0]?.body).toEqual({ message: "yes" }));
+});
+
+test("speaks Hindi, and reading aloud can be turned off", async () => {
+  const speech = fakeSpeech();
+  server.answers["POST /chat"] = answer("ठीक है");
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Your cart");
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  speech.end();
+  expect(screen.getByRole("alert").textContent).toContain("didn't hear anything");
+  await user.selectOptions(screen.getByLabelText("I speak"), "hi-IN");
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  expect(speech.lang()).toBe("hi-IN");
+  speech.hear("डोसा");
+  speech.end();
+  await waitFor(() => expect(speech.said).toEqual([{ text: "ठीक है", lang: "hi-IN" }]));
+  await user.click(screen.getByLabelText("Read replies aloud"));
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  speech.hear("इडली");
+  speech.end();
+  await waitFor(() => expect(sent("/chat")).toHaveLength(2));
+  await waitFor(() => expect(screen.queryByText("Genie is thinking")).toBeNull());
+  expect(speech.said).toHaveLength(1);
+});
+
+test("a blocked microphone is explained and typing still works", async () => {
+  const speech = fakeSpeech();
+  server.answers["POST /chat"] = answer("Hi");
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByText("Your cart");
+  await user.click(screen.getByRole("button", { name: "Speak" }));
+  speech.hear("half a sent");
+  speech.fail("not-allowed");
+  expect(screen.getByRole("alert").textContent).toContain("microphone is blocked");
+  expect(sent("/chat")).toHaveLength(0);
+  await say(user, "a dosa");
+  await waitFor(() => expect(sent("/chat")).toHaveLength(1));
+});
+
+test("there is no microphone button where the browser can't listen", async () => {
+  render(<App />);
+  await screen.findByText("Your cart");
+  expect(screen.queryByRole("button", { name: "Speak" })).toBeNull();
 });
