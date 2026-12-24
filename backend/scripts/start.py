@@ -21,7 +21,12 @@ def main() -> None:
     with Session(get_engine()) as session, session.begin():
         seed_if_empty(session)
     port = int(os.environ.get("PORT", "8000"))
-    uvicorn.run("app.main:app", host="0.0.0.0", port=port)
+    uvicorn.run(
+        "app.main:app",
+        host="0.0.0.0",
+        port=port,
+        timeout_graceful_shutdown=5,  # open tracking streams would wait forever
+    )
 
 
 if __name__ == "__main__":

@@ -10,6 +10,7 @@ from starlette.types import ASGIApp, Receive, Scope, Send
 
 from app.api.chat import router as chat_router
 from app.api.routes import router
+from app.api.tracking import router as tracking_router
 from app.config import BACKEND_DIR
 from app.errors import DomainError
 from app.mcp.server import build_mcp_app
@@ -66,6 +67,7 @@ def create_app(web_dir: Path = WEB_DIR) -> FastAPI:
     app = FastAPI(title="Twiggy Commerce API", lifespan=lifespan)
     app.include_router(router)
     app.include_router(chat_router)
+    app.include_router(tracking_router)
     app.state.mcp_app = mcp_app  # Genie uses the same MCP server, in-process
     app.router.routes.append(Route("/mcp", endpoint=mcp_app))
     app.router.routes.append(Route("/mcp/", endpoint=_WithoutSlash(mcp_app)))
