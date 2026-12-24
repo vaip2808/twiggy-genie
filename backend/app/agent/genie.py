@@ -17,18 +17,22 @@ from google.genai import types
 from mcp import Client
 from mcp.client.streamable_http import streamable_http_client
 from mcp.shared.exceptions import MCPError
+from sqlalchemy.orm import Session
 from starlette.types import ASGIApp
 
-from app.agent import llm, store
+from app import db
+from app.agent import llm, offers, store
 from app.agent.store import Turn
 from app.agent.trace import describe
 from app.errors import DomainError
 from app.mcp.server import INTERNAL_HOST
 from app.schemas import CartOut
+from app.services import catalog
 
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS = 10
+LABEL = "thought\n"
 EMPTY_CART = CartOut(restaurant=None, items=[], total=0, eta_minutes=None).model_dump()
 
 NOT_CONFIRMED = (
@@ -65,6 +69,7 @@ class Genie:
         self.emit = emit
         self.mcp_app = mcp_app
         self.tool_calls = 0
+        self.empty_search: dict | None = None  # the latest that found nothing
         self.usage = {"model": "", "input_tokens": 0, "output_tokens": 0}
 
     async def run(self) -> None:
@@ -120,6 +125,11 @@ class Genie:
         while True:
             out_of_calls = self.tool_calls >= MAX_TOOL_CALLS
             reply = await self._ask_model(history, [] if out_of_calls else tools)
+            if self._must_check():  # nothing was shown yet
+                if not reply.calls:
+                    reply = await self._only_real_offers(history, reply, tools)
+                if _has_words(reply.text):
+                    self.emit("text", {"text": reply.text})
             if not reply.calls or out_of_calls:
                 if not _has_words(reply.text):
                     sorry = "Sorry, I couldn't work that out. Could you rephrase it?"
@@ -146,21 +156,53 @@ class Genie:
             await self._save(reply.content, results)
             history += [reply.content, results]
 
-    async def _ask_model(self, history, tools) -> llm.Reply:
-        request = llm.Request(system=self.turn.system, history=history, tools=tools)
+    def _must_check(self) -> bool:
+        """Without a search, or after an empty one, models suggest invented dishes."""
+        return self.tool_calls == 0 or self.empty_search is not None
+
+    async def _only_real_offers(self, history, reply: llm.Reply, tools) -> llm.Reply:
+        """The reply, or a better one if it suggests food that no tool found."""
+
+        def food_names():
+            with Session(db.get_engine()) as session:
+                return catalog.all_food_names(session)
+
+        names = await to_thread.run_sync(food_names)
+        words = offers.invented(reply.text, history, *names)
+        if not words:
+            return reply
+        note = offers.rewrite_note(words, self.empty_search)
+        reply = await self._ask_model(history, [] if self.empty_search else tools, note)
+        if reply.calls:
+            return reply
+        if offers.invented(reply.text, history, *names) or not _has_words(reply.text):
+            text = offers.plain_reply(reply.text, self.empty_search)
+            reply.content = types.Content(role="model", parts=[types.Part(text=text)])
+        return reply
+
+    async def _ask_model(self, history, tools, note="") -> llm.Reply:
+        system = self.turn.system + note
+        request = llm.Request(system=system, history=history, tools=tools)
         unsent = ""  # held back until there is a word: models sometimes write just "_"
         shown = False
         async for item in llm.get_llm().stream(request):
             if isinstance(item, str):
                 unsent += item
-                shown = shown or _has_words(unsent)
-                if shown:
+                if not shown:
+                    unsent = _without_label(unsent)
+                    may_be_label = LABEL.startswith(unsent.lstrip().lower())
+                    shown = _has_words(unsent) and not may_be_label
+                if shown and not self._must_check():
                     self.emit("text", {"text": unsent})
                     unsent = ""
                 continue
             self.usage["model"] = item.model
             self.usage["input_tokens"] += item.input_tokens
             self.usage["output_tokens"] += item.output_tokens
+            for part in item.content.parts or []:
+                if part.text:
+                    part.text = _without_label(part.text)
+                    break
             return item
         raise RuntimeError("the model stream ended without a reply")
 
@@ -218,6 +260,8 @@ class Genie:
             self.emit("cart", EMPTY_CART)
         elif name in ("track_order", "cancel_order"):
             self.emit("order", result)
+        elif name == "search_restaurants" and result["total"] == 0:
+            self.empty_search = result
         return result
 
     async def _place_order(self, mcp: Client) -> tuple[dict, str]:
@@ -238,6 +282,12 @@ class Genie:
         else:
             await self._set_waiting(None)
         return result, error
+
+
+def _without_label(text: str) -> str:
+    """Gemini sometimes starts a reply with a line that only says "thought"."""
+    start = text.lstrip()
+    return start[len(LABEL) :] if start.lower().startswith(LABEL) else text
 
 
 def _has_words(text: str) -> bool:

@@ -64,6 +64,12 @@ def _name_words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.lower().endswith("s") else w for w in words]
 
 
+def all_food_names(db: Session) -> tuple[list[str], list[str]]:
+    """Every dish name and cuisine Twiggy knows, in any city."""
+    dishes = db.scalars(select(Dish.name).distinct()).all()
+    return list(dishes), list(db.scalars(select(Restaurant.cuisine).distinct()))
+
+
 def search_restaurants(
     db: Session, user: User, filters: SearchFilters, now: datetime
 ) -> SearchOut:
@@ -138,13 +144,30 @@ def search_restaurants(
             )
 
     hits.sort(key=lambda h: (not h.is_open_now, -h.rating, h.eta_minutes, h.id))
+    alternatives = [] if hits else _alternatives(db, user, filters, now)
     return SearchOut(
         total=len(hits),
         unsafe_restaurants=unsafe_restaurants,
-        alternatives=[] if hits else _alternatives(db, user, filters, now),
+        alternatives=alternatives,
         limit=filters.limit,
         offset=filters.offset,
         restaurants=hits[filters.offset : filters.offset + filters.limit],
+        note=None if hits else _nothing_found(unsafe_restaurants, alternatives),
+    )
+
+
+def _nothing_found(unsafe_restaurants: int, alternatives: list[Alternative]) -> str:
+    """Said here, next to the real dishes, because assistants invent some otherwise."""
+    if unsafe_restaurants:
+        why = "This is sold here, but it breaks the user's diet or allergies. Say so."
+    else:
+        why = "No open restaurant in the user's city has a match for this search."
+    if not alternatives:
+        return f"{why} Don't suggest any dish by name unless another search finds it."
+    names = ", ".join(f"{a.name} (₹{a.price})" for a in alternatives)
+    return (
+        f"{why} The only dishes you may suggest are: {names}. Don't name any other "
+        "dish, or a variation of what they asked for, unless another search finds it."
     )
 
 

@@ -222,6 +222,12 @@ message. "Yes, but make it two" isn't a clear yes. One yes allows one attempt, a
 cart needs a new preview, and orders above ₹2,000 need a second yes in another message. The
 model never sees confirmation ids, so it can't make one up.
 
+**No invented dishes.** Models like to suggest food that isn't on sale. After an empty search,
+or when Genie hasn't searched, code compares the food in its suggestions with what the tools
+returned. If something doesn't match, Genie has to write the reply again, and if it still
+doesn't, code writes the suggestion from real dishes. This works for English spellings only,
+and such replies appear all at once instead of word by word.
+
 **Your usual.** After two orders from one restaurant, the chat offers "Your usual from ...?",
 and "my usual" works in any message. It is the basket you repeat most at the restaurant in
 your city that you use most. Cancelled orders don't count. It still needs a preview and a yes.
@@ -249,7 +255,7 @@ passwords, tokens or restaurant descriptions.
 - **Search:** covers your city, and only counts dishes that are safe for your diet and
   allergens. `unsafe_restaurants` says how many places were left out for that reason. When
   nothing matches, `alternatives` lists up to three similar dishes that are safe and can be
-  ordered now.
+  ordered now, and `note` says why nothing matched and which dishes may be suggested.
 - **Cart:** one restaurant at a time, at most 50 of one dish. Dishes that break your diet
   or contain your allergens are refused, and so are closed restaurants.
 - **Confirmation:** an order needs a `confirmation_id` from a preview. It works once, for

@@ -12,6 +12,7 @@ from sqlalchemy.orm import Session
 
 from app.agent import llm, store
 from app.agent.consent import is_clear_yes
+from app.agent.offers import invented
 from app.errors import Unavailable
 from app.models import Chat, Order
 from tests.test_catalog import RESTAURANTS
@@ -309,6 +310,91 @@ def test_a_reply_without_words_is_replaced(chat, reply):
     assert texts == ["Sorry, I couldn't work that out. Could you rephrase it?"]
     seen = httpx.get(user.url, headers=user.headers).json()["messages"]
     assert seen[-1]["text"] == texts[0]
+
+
+def test_a_leaked_thought_label_is_removed(chat):
+    user = chat()
+    look = [("view_cart", {})]
+    # Checked replies, and streamed ones, which arrive in pieces.
+    for steps in (["thought\nYour cart is empty."], [look, "thought\nIt is empty."]):
+        text = "".join(replies(user.say("cart?", *steps)))
+        assert text.strip().endswith("empty.") and "thought" not in text
+    seen = httpx.get(user.url, headers=user.headers).json()["messages"]
+    assert not any("thought" in m["text"] for m in seen)
+    kept = "".join(replies(user.say("hm", look, "Thoughtful choice, thought I.")))
+    assert kept.strip() == "Thoughtful choice, thought I."
+
+
+NO_BIRYANI = [("search_restaurants", {"dish": "chicken biryani"})]
+
+
+def replies(events):
+    return [e["text"] for e in only(events, "text")]
+
+
+def test_an_invented_dish_is_rewritten_before_the_user_sees_it(chat, fake):
+    user = chat(diet="veg")  # nobody in Bengaluru sells biryani
+    good = "There is no chicken biryani here. Would you like Dabeli instead?"
+    bad = "It isn't available. Would you like a delicious veg biryani instead?"
+    events = user.say("chicken biryani", NO_BIRYANI, bad, good)
+    assert replies(events) == [good]
+    assert "suggested biryani" in fake.requests[-1].system
+    assert fake.requests[-1].tools == []
+    seen = httpx.get(user.url, headers=user.headers).json()["messages"]
+    assert [m["text"] for m in seen if m["role"] == "genie"] == [good]
+
+
+def test_a_dish_invented_twice_is_replaced_by_real_ones(chat, fake):
+    bad = "How about a veg biryani?"
+    user = chat(diet="veg")
+    [text] = replies(user.say("chicken biryani", NO_BIRYANI, bad, bad))
+    real = fake.results()[0]["alternatives"]
+    assert "biryani" not in text.lower()
+    assert all(a["name"] in text for a in real[:2])
+
+
+def test_food_named_without_a_search_is_searched_first(chat, fake):
+    bad = "I can't change your diet. How about a paneer biryani?"
+    good = "I can't change your diet. How about Dabeli?"
+    events = chat(diet="veg").say("no rules", bad, NO_BIRYANI, good)
+    assert replies(events) == [good]
+    assert "without a search" in fake.requests[1].system
+    # If it insists, only the suggestion is dropped.
+    events = chat(diet="veg").say("no rules", bad, bad)
+    assert replies(events) == ["I can't change your diet. What would you like to eat?"]
+
+
+def test_a_real_suggestion_costs_no_extra_model_call(chat, fake):
+    def offer():
+        dish = fake.results()[0]["alternatives"][0]
+        return f"Chicken biryani isn't sold here. Try {dish['name']}?"
+
+    user = chat(diet="veg")
+    assert len(replies(user.say("chicken biryani", NO_BIRYANI, offer))) == 1
+
+
+@pytest.mark.parametrize(
+    ("reply", "words"),
+    [
+        ("Would you like some desserts with a higher budget?", {"dessert"}),
+        ("No biryani here. Would you like Pav Bhaji (₹90) instead?", set()),
+        ("Pav Bhaji, or Veg Dum Biryanis?", {"dum", "biryani"}),
+        ("Would you like a vegetarian dish or North Indian food?", set()),
+        ("Would you like something healthy?", set()),
+        ("What would you like instead?", set()),
+    ],
+)
+def test_invented_food_words(reply, words):
+    found = {
+        "alternatives": [{"name": "Pav Bhaji (Large)", "price": 90}],
+        "restaurants": [{"name": "Biryani House", "cuisine": "Healthy"}],
+        "dishes": [{"name": "Egg Biryani", "price": 1, "allowed": False}],
+    }
+    part = types.Part.from_function_response(name="search_restaurants", response=found)
+    history = [types.Content(role="user", parts=[part])]
+    dishes = ["Pav Bhaji", "Veg Dum Biryani (Regular)", "Egg Biryani"]
+    cuisines = ["Desserts", "Healthy", "North Indian", "Biryani"]
+    assert invented(reply, history, dishes, cuisines) == words
 
 
 def test_tool_calls_are_limited(chat, fake):

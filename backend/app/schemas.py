@@ -177,6 +177,9 @@ class SearchOut(BaseModel):
     limit: int
     offset: int
     restaurants: list[RestaurantHit]
+    note: str | None = Field(
+        description="Only when nothing matched: why, and which dishes may be suggested"
+    )
 
 
 class MenuDish(BaseModel):

@@ -281,6 +281,23 @@ def test_alternatives_only_when_nothing_matched(client, login_as):
     headers = login_as(city="Mumbai", diet="nonveg")
     body = client.get("/api/restaurants", headers=headers, params=params).json()
     assert body["total"] > 0 and body["alternatives"] == []
+    assert body["note"] is None
+
+
+def test_an_empty_search_says_why_and_what_may_be_suggested(client, login_as):
+    def note(headers, **params):
+        body = client.get("/api/restaurants", headers=headers, params=params).json()
+        assert body["total"] == 0
+        for dish in body["alternatives"]:
+            assert f"{dish['name']} (₹{dish['price']})" in body["note"]
+        return body["note"]
+
+    missing = note(login_as("veg", city="Bengaluru"), dish="chicken biryani")
+    assert missing.startswith("No open restaurant") and "only dishes" in missing
+    unsafe = note(login_as(city="Mumbai", allergens=["soy"]), cuisine="Chinese")
+    assert unsafe.startswith("This is sold here, but it breaks")
+    nothing = note(login_as(city="Mumbai"), dish="dosa", max_price=1)
+    assert "Don't suggest any dish by name" in nothing
 
 
 def test_dish_search_finds_every_dish_by_its_own_name(client, login_as):
