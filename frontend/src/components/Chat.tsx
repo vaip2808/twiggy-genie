@@ -1,6 +1,7 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 
-import { formatReply } from "../format";
+import { cravings } from "../food";
+import { formatReply, rupees } from "../format";
 import { type Entry, replyIndex, type State, type Step, type useSession } from "../session";
 import { LANGUAGES, type Language, useVoice } from "../voice";
 import { Icon, type IconName } from "./Icon";
@@ -22,10 +23,12 @@ interface Props {
 
 export function Chat({ state, actions, ask }: Props) {
   const { entries, busy, loaded, preview, usual } = state;
+  const foods = cravings(state.restaurants);
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true); // false once the user scrolls up to read
+  const welcome = loaded && entries.every((e) => e.kind === "update");
 
   useEffect(() => {
     if (!ask) return;
@@ -44,19 +47,20 @@ export function Chat({ state, actions, ask }: Props) {
   }, [busy, entries, voice]);
 
   useEffect(() => {
-    if (following.current) log.current?.scrollTo?.({ top: log.current.scrollHeight });
-  }, [entries, preview, busy]);
+    if (following.current && !welcome)
+      log.current?.scrollTo?.({ top: log.current.scrollHeight });
+  }, [entries, preview, busy, welcome]);
 
   // Stay at the newest message when a phone keyboard opens or the cart view closes.
   useEffect(() => {
     const element = log.current;
-    if (!element || !("ResizeObserver" in window)) return;
+    if (welcome || !element || !("ResizeObserver" in window)) return;
     const observer = new ResizeObserver(() => {
       if (following.current) element.scrollTo({ top: element.scrollHeight });
     });
     observer.observe(element);
     return () => observer.disconnect();
-  }, []);
+  }, [welcome]);
 
   async function say(message: string, aloud = false) {
     if (!message.trim() || busy) return;
@@ -93,11 +97,24 @@ export function Chat({ state, actions, ask }: Props) {
         }}
       >
         <div className="log-inner">
-          {loaded && entries.every((e) => e.kind === "update") && (
+          {welcome && (
             <section className="welcome">
               <h2>What do you feel like eating?</h2>
               <p>Tell Genie a dish, a mood, a budget or how soon you need it.</p>
-              <ul>
+              {foods.length > 0 && (
+                <ul className="cravings" aria-label="Kinds of food you can order now">
+                  {foods.map(({ cuisine, photo, request, from }) => (
+                    <li key={cuisine}>
+                      <button onClick={() => say(request)}>
+                        <img src={photo} width={320} height={320} alt="" />
+                        <strong>{cuisine}</strong>
+                        <small>from {rupees(from)}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul className="ideas">
                 {usual?.restaurant && usual.can_order_now && (
                   <li className="usual">
                     <button onClick={() => say("My usual, please")}>

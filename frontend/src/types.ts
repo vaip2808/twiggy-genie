@@ -31,6 +31,11 @@ export interface Restaurant {
   cuisine?: string;
 }
 
+/** An open restaurant with food that is safe for the user. */
+export interface RestaurantHit extends Restaurant {
+  lowest_price: number;
+}
+
 export interface LineItem {
   dish_id: string;
   name: string;

@@ -374,6 +374,21 @@ and the script isn't in this repository.
 - We corrected the scorer after the baseline (it wrongly wanted spicy food in four cases and
   accepted the X4 swap) and rescored every run the same way.
 
+## Photos
+
+The food photos in [frontend/src/assets/food](frontend/src/assets/food) are from Unsplash,
+under the [Unsplash License](https://unsplash.com/license), cropped and shrunk. Each one stands
+for a kind of food. The dataset has no dish photos, so none of them shows a dish you can order.
+
+| Photo | Photographer |
+|---|---|
+| [Front page](https://unsplash.com/photos/vgTntT8PmIM), [North Indian](https://unsplash.com/photos/gml9g1kRQcM) | [@mekalluakella](https://unsplash.com/@mekalluakella) |
+| [South Indian](https://unsplash.com/photos/VIqcVqZ1uxM), [Chinese](https://unsplash.com/photos/_2N4aKtju_w), [Street Food](https://unsplash.com/photos/vG4rWkykIyk) | [@zoshuacolah](https://unsplash.com/@zoshuacolah) |
+| [Biryani](https://unsplash.com/photos/3tpobXvtAEw) | [@rashpalsingh](https://unsplash.com/@rashpalsingh) |
+| [Healthy](https://unsplash.com/photos/b3lTBj5ZPH4) | [@foodistika](https://unsplash.com/@foodistika) |
+| [Seafood](https://unsplash.com/photos/Lsiv0oAIfFk) | [@thedrunknerd](https://unsplash.com/@thedrunknerd) |
+| [Desserts](https://unsplash.com/photos/uwu2ZLDmX8k) | [@magictype](https://unsplash.com/@magictype) |
+
 ## Deploying
 
 The [Dockerfile](Dockerfile) puts the web app, API and MCP server behind one address. At

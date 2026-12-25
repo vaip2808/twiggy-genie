@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 
 import { ApiError, login, signup } from "../api";
-import dosa from "../assets/dosa.webp";
+import hero from "../assets/food/hero.webp";
 import { Logo } from "./Icon";
 import { NO_PREFERENCES, PreferenceFields } from "./PreferenceFields";
 import type { Preferences } from "../types";
@@ -39,6 +39,12 @@ export function AuthPage({ notice, onSignIn }: Props) {
   return (
     <main className="auth">
       <section className="auth-pitch">
+        <div className="auth-photo">
+          <img src={hero} alt="" />
+          <span className="steam" />
+          <span className="steam" />
+          <span className="steam" />
+        </div>
         <p className="brand">
           <Logo />
         </p>
@@ -48,12 +54,6 @@ export function AuthPage({ notice, onSignIn }: Props) {
             Genie finds a dish that fits your diet and fills your tiffin. Nothing is ordered
             until you say yes.
           </p>
-        </div>
-        <div className="auth-photo">
-          <img src={dosa} alt="A crisp dosa with bowls of sambar and coconut chutney" />
-          <span className="steam" />
-          <span className="steam" />
-          <span className="steam" />
         </div>
       </section>
       <form className="auth-form" onSubmit={submit}>

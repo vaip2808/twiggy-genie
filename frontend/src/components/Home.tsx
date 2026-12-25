@@ -99,7 +99,7 @@ export function Home({ api, onSignedOut }: Props) {
         <ProfileDialog
           api={api}
           onClose={() => setShowProfile(false)}
-          onSaved={actions.sync}
+          onSaved={actions.profileSaved}
           onSignedOut={onSignedOut}
         />
       )}

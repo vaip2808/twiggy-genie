@@ -5,6 +5,7 @@ import type {
   Order,
   Preferences,
   Profile,
+  RestaurantHit,
   Usual,
 } from "./types";
 
@@ -97,6 +98,9 @@ export function createApi(token: string) {
       (await call<{ orders: Order[] }>("GET", "/orders?limit=1")).orders[0] ?? null,
     order: (id: string) => call<Order>("GET", `/orders/${id}`),
     usual: () => call<Usual>("GET", "/orders/usual"),
+    restaurants: async () =>
+      (await call<{ restaurants: RestaurantHit[] }>("GET", "/restaurants?limit=50"))
+        .restaurants,
     /** Calls onOrder for every new status. Returns when the server ends the stream. */
     followOrder: async (id: string, onOrder: (order: Order) => void, signal: AbortSignal) => {
       const connection = new AbortController();

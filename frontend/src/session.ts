@@ -15,6 +15,7 @@ import type {
   Order,
   OrderStatus,
   Preview,
+  RestaurantHit,
   Usual,
 } from "./types";
 
@@ -39,7 +40,9 @@ export interface State {
   /** The user said yes once; orders above ₹2,000 need another. */
   askedAgain: boolean;
   order: Order | null;
+  /** What the welcome screen offers. */
   usual: Usual | null;
+  restaurants: RestaurantHit[];
 }
 
 export const initialState: State = {
@@ -51,7 +54,10 @@ export const initialState: State = {
   askedAgain: false,
   order: null,
   usual: null,
+  restaurants: [],
 };
+
+type Welcome = Pick<State, "usual" | "restaurants">;
 
 export type Action =
   | {
@@ -59,9 +65,9 @@ export type Action =
       history: ChatHistory;
       cart: Cart;
       order: Order | null;
-      usual: Usual | null;
+      welcome: Welcome;
     }
-  | { type: "usual"; usual: Usual | null }
+  | { type: "welcome"; welcome: Welcome }
   | { type: "synced"; history: ChatHistory; cart: Cart }
   | { type: "sent"; text: string }
   | { type: "unsent" }
@@ -199,10 +205,10 @@ export function reducer(state: State, action: Action): State {
         preview: action.history.preview,
         askedAgain: action.history.asked_again,
         order: action.order,
-        usual: action.usual,
+        ...action.welcome,
       };
-    case "usual":
-      return { ...state, usual: action.usual };
+    case "welcome":
+      return { ...state, ...action.welcome };
     case "synced":
       return {
         ...state,
@@ -273,20 +279,29 @@ export function useSession(api: Api, onSignedOut: () => void) {
     dispatch({ type: "synced", history, cart });
   }, [api]);
 
+  /** Only shortcuts, so the page works without them. */
+  const getWelcome = useCallback(async (): Promise<Welcome> => {
+    const [usual, restaurants] = await Promise.all([
+      api.usual().catch(() => null),
+      api.restaurants().catch(() => []),
+    ]);
+    return { usual, restaurants };
+  }, [api]);
+
   const load = useCallback(async () => {
     try {
-      const [history, cart, order, usual] = await Promise.all([
+      const [history, cart, order, welcome] = await Promise.all([
         api.history(),
         api.cart(),
         api.latestOrder(),
-        api.usual().catch(() => null), // only a shortcut
+        getWelcome(),
       ]);
       const moving = isMoving(order) ? order : null;
-      dispatch({ type: "loaded", history, cart, order: moving, usual });
+      dispatch({ type: "loaded", history, cart, order: moving, welcome });
     } catch (error) {
       report(error);
     }
-  }, [api, report]);
+  }, [api, getWelcome, report]);
 
   useEffect(() => {
     void load();
@@ -366,13 +381,17 @@ export function useSession(api: Api, onSignedOut: () => void) {
         act(async () => {
           await api.clearChat();
           dispatch({ type: "cleared" });
-          const usual = await api.usual().catch(() => null);
-          dispatch({ type: "usual", usual });
+          dispatch({ type: "welcome", welcome: await getWelcome() });
         }),
-      sync: () => act(sync),
+      /** A new diet, allergy or city changes what can be offered. */
+      profileSaved: () =>
+        act(async () => {
+          const [welcome] = await Promise.all([getWelcome(), sync()]);
+          dispatch({ type: "welcome", welcome });
+        }),
       load,
     }),
-    [act, api, load, sync, talk],
+    [act, api, getWelcome, load, sync, talk],
   );
 
   useTracking(api, state.order, dispatch);

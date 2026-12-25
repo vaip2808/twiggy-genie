@@ -5,7 +5,16 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { CuisinePicture } from "./components/Pictures";
-import type { Cart, ChatEvent, ChatHistory, Order, OrderStatus, Preview } from "./types";
+import { FOOD } from "./food";
+import type {
+  Cart,
+  ChatEvent,
+  ChatHistory,
+  Order,
+  OrderStatus,
+  Preview,
+  RestaurantHit,
+} from "./types";
 
 const restaurant = { id: "R001", name: "Dosa Corner", cuisine: "South Indian" };
 const line = { dish_id: "D1", name: "Masala Dosa", price: 200, quantity: 1, line_total: 200 };
@@ -45,6 +54,7 @@ let server: {
   history: ChatHistory;
   cart: Cart;
   orders: Order[];
+  restaurants: RestaurantHit[];
   /** Overrides the answer to one request, by "METHOD /path". */
   answers: Record<string, () => Response>;
 };
@@ -68,6 +78,7 @@ beforeEach(() => {
     history: { messages: [], preview: null, answering: false, asked_again: false },
     cart: noCart,
     orders: [],
+    restaurants: [],
     answers: {},
   };
   vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
@@ -85,6 +96,8 @@ beforeEach(() => {
     if (method === "DELETE") return new Response(null, { status: 204 });
     if (path === "/chat") return Response.json(server.history);
     if (path === "/cart") return Response.json(server.cart);
+    if (path.startsWith("/restaurants?"))
+      return Response.json({ restaurants: server.restaurants });
     if (path === "/orders/usual")
       return Response.json({ restaurant: null, can_order_now: false });
     if (path.endsWith("/events")) return new Response(new ReadableStream()); // stays open
@@ -531,7 +544,46 @@ test("dishes fill the tiers", async () => {
   expect(screen.getByRole("button", { name: /Tier 2/ })).toBeTruthy();
 });
 
-test("every kind of food in the dataset has a drawing, and others have none", () => {
+test("offers only the kinds of food the server says can be ordered", async () => {
+  const place = (id: string, cuisine: string, lowest_price: number) => ({
+    ...{ id, name: id, cuisine, lowest_price },
+  });
+  server.restaurants = [
+    place("R1", "Biryani", 240),
+    place("R2", "South Indian", 90),
+    place("R3", "Biryani", 180),
+    place("R4", "Something new", 50), // has no photo
+  ];
+  const user = userEvent.setup();
+  render(<App />);
+  const list = await screen.findByRole("list", { name: /Kinds of food/ });
+  const names = within(list).getAllByRole("button").map((b) => b.textContent);
+  expect(names).toEqual(["South Indianfrom ₹90", "Biryanifrom ₹180"]);
+  server.answers["POST /chat"] = () => stream(events(done));
+  await user.click(within(list).getByRole("button", { name: /Biryani/ }));
+  expect(sent("/chat")[0]!.body).toEqual({ message: "Show me biryani places" });
+});
+
+test("a saved profile changes the kinds of food on offer", async () => {
+  server.restaurants = [{ id: "R1", name: "Coast", cuisine: "Seafood", lowest_price: 300 }];
+  const profile = {
+    ...{ email: null, address: "4 FC Road", city: "Pune", diet: "veg", allergens: [], budget: null },
+  };
+  server.answers["GET /profile"] = () => Response.json(profile);
+  server.answers["PATCH /profile"] = () => {
+    server.restaurants = [];
+    return Response.json(profile);
+  };
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByRole("button", { name: /Seafood/ });
+  await user.click(screen.getByRole("button", { name: "Profile" }));
+  await user.click(await screen.findByRole("button", { name: /Save/ }));
+  await waitFor(() => expect(screen.queryByRole("button", { name: /Seafood/ })).toBeNull());
+  expect(screen.getByText("Dinner for two, not too spicy")).toBeTruthy();
+});
+
+test("every kind of food in the dataset has a photo and a drawing", () => {
   const cuisines = [
     ...["South Indian", "North Indian", "Chinese", "Street Food"],
     ...["Healthy", "Seafood", "Biryani", "Desserts"],
@@ -539,6 +591,7 @@ test("every kind of food in the dataset has a drawing, and others have none", ()
   const drawn = (c: string) => render(<CuisinePicture cuisine={c} />).container.innerHTML;
   expect(new Set(cuisines.map(drawn).filter(Boolean)).size).toBe(8);
   expect(drawn("constructor")).toBe("");
+  expect([...FOOD.keys()].sort()).toEqual([...cuisines].sort());
 });
 
 test("the status shows when Genie can't be reached", async () => {
