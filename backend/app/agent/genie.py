@@ -8,6 +8,7 @@ user themself said yes, in a new message, to the preview they were shown.
 import asyncio
 import copy
 import logging
+import re
 import time
 from collections.abc import Callable
 
@@ -34,6 +35,9 @@ logger = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS = 10
 LABEL = "thought\n"
+PIECE = re.compile(r"\s*(?:\S+\s*){1,3}")  # replies are shown three words at a time
+PIECE_DELAY = 0.05  # seconds
+SHOWING = 1.5  # at most this long for a whole reply
 EMPTY_CART = CartOut(restaurant=None, items=[], total=0, eta_minutes=None).model_dump()
 
 NOT_CONFIRMED = (
@@ -129,11 +133,11 @@ class Genie:
             if self._must_check() and not reply.calls:
                 reply = await self._only_real_offers(history, reply, tools)
             if _has_words(reply.text):
-                self.emit("text", {"text": reply.text})
+                await self._show(reply.text)
             if not reply.calls or out_of_calls:
                 if not _has_words(reply.text):
                     sorry = "Sorry, I couldn't work that out. Could you rephrase it?"
-                    self.emit("text", {"text": sorry})
+                    await self._show(sorry)
                     reply.content = types.Content(
                         role="model", parts=[types.Part(text=sorry)]
                     )
@@ -155,6 +159,14 @@ class Genie:
             )
             await self._save(reply.content, results)
             history += [reply.content, results]
+
+    async def _show(self, text: str) -> None:
+        """Send a reply in pieces, so it reads as if typed. It is already checked."""
+        pieces = PIECE.findall(text)
+        delay = min(PIECE_DELAY, SHOWING / len(pieces))
+        for piece in pieces:
+            self.emit("text", {"text": piece})
+            await asyncio.sleep(delay)
 
     def _must_check(self) -> bool:
         """Without a search, or after an empty one, models suggest invented dishes."""

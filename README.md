@@ -228,9 +228,9 @@ returned. If something doesn't match, Genie has to write the reply again, and if
 doesn't, code writes the suggestion from real dishes. This works for English spellings only.
 
 **No private notes.** Models sometimes write their own reasoning, or quote their
-instructions, to the user. Code looks for both in every reply before showing it, so replies
-appear whole instead of word by word. Notes beside a tool call are dropped, and other
-replies are written again.
+instructions, to the user. Code looks for both in every reply before showing it. Notes beside
+a tool call are dropped, and other replies are written again. Each tool step streams as it
+happens, while a reply is checked whole and then sent a few words at a time.
 
 **Your usual.** After two orders from one restaurant, the chat offers "Your usual from ...?",
 and "my usual" works in any message. It is the basket you repeat most at the restaurant in
