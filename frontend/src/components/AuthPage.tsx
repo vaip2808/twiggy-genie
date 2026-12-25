@@ -2,7 +2,7 @@ import { type FormEvent, useState } from "react";
 
 import { ApiError, login, signup } from "../api";
 import dosa from "../assets/dosa.webp";
-import { Icon, Logo } from "./Icon";
+import { Logo } from "./Icon";
 import { NO_PREFERENCES, PreferenceFields } from "./PreferenceFields";
 import type { Preferences } from "../types";
 
@@ -44,20 +44,6 @@ export function AuthPage({ notice, onSignIn }: Props) {
         </p>
         <div className="auth-message">
           <h1>Say what you’re hungry for.</h1>
-          <div className="auth-example">
-            <p>“Something spicy under ₹300, here in 30 minutes, no peanuts.”</p>
-            <ul aria-label="What Genie understands">
-              <li className="chip chip-number">
-                <Icon name="rupee" size={18} /> Under 300
-              </li>
-              <li className="chip chip-number">
-                <Icon name="clock" size={18} /> 30 min
-              </li>
-              <li className="chip">
-                <Icon name="shield" size={18} /> No peanuts
-              </li>
-            </ul>
-          </div>
           <p className="auth-promise">
             Genie finds a dish that fits your diet and fills your tiffin. Nothing is ordered
             until you say yes.

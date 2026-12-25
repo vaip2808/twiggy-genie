@@ -1,6 +1,5 @@
 :root {
   --red: #972b19;
-  --red-light: #b8432e;
   --cream: #fdf9f3;
   --side: #f7f3ed;
   --sand: #f1ede7;
@@ -268,47 +267,6 @@ legend {
 .auth-pitch h1 {
   font: 400 clamp(2.75rem, 4.5vw, 4.5rem) / 1.1 var(--display);
   letter-spacing: -0.02em;
-}
-.auth-example {
-  padding: 1.8125rem;
-  border: 1px solid rgb(255 255 255 / 0.2);
-  border-radius: 1.25rem;
-  background: var(--red-light);
-}
-.auth-example p {
-  max-width: 23.4em;
-  letter-spacing: -0.02em;
-  font-size: clamp(1.25rem, 1.625vw, 1.625rem);
-  font-weight: 600;
-  line-height: 1.35;
-}
-.auth-example ul {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.625rem;
-  margin-top: 1.25rem;
-}
-.chip {
-  display: flex;
-  align-items: center;
-  gap: 0.25rem;
-  padding: 0.25rem 0.625rem;
-  border-radius: 2rem;
-  background: var(--cream);
-  color: var(--ink);
-  font-size: 0.9375rem;
-  font-weight: 500;
-  line-height: 1.375rem;
-}
-.chip .icon {
-  color: var(--red-light);
-}
-.chip .icon-shield {
-  color: var(--green);
-}
-.chip-number {
-  font: 500 1rem/1.5625rem var(--number);
 }
 .auth-promise {
   color: #f6ddd7;
@@ -989,9 +947,6 @@ button.tier:hover {
   }
   .auth-pitch h1 {
     font-size: 2.75rem;
-  }
-  .auth-example {
-    padding: 1.25rem;
   }
   .auth-pitch .auth-photo {
     display: none;
