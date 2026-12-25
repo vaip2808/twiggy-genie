@@ -20,8 +20,8 @@ _running: set[asyncio.Task] = set()  # keeps the tasks alive
 
 @router.post("")
 async def send_message(data: ChatIn, request: Request, token: Token):
-    """Events: text, tool_start, tool_end, cart, preview, confirm_again, order, and
-    finally done or error."""
+    """Events: text, tool_start, tool_end, restaurants, cart, preview, confirm_again,
+    order, and finally done or error."""
     llm.get_llm()  # fail before saving anything if Genie isn't set up
     turn = await to_thread.run_sync(store.begin_turn, token, data)
     events: asyncio.Queue[tuple[str, dict]] = asyncio.Queue()

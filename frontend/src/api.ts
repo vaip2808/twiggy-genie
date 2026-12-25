@@ -87,6 +87,8 @@ export function createApi(token: string) {
     profile: () => call<Profile>("GET", "/profile"),
     saveProfile: (changes: Preferences) => call<Profile>("PATCH", "/profile", changes),
     cart: () => call<Cart>("GET", "/cart"),
+    addItem: (dishId: string) => call<Cart>("POST", "/cart/items", { dish_id: dishId }),
+    clearCart: () => call<Cart>("DELETE", "/cart"),
     setQuantity: (dishId: string, quantity: number) =>
       quantity > 0
         ? call<Cart>("PATCH", `/cart/items/${dishId}`, { quantity })

@@ -3,8 +3,8 @@ import { rupees } from "../format";
 import type { Cart } from "../types";
 import { Icon } from "./Icon";
 import { CuisinePicture } from "./Pictures";
+import { Stepper } from "./Stepper";
 
-const MAX_QUANTITY = 50;
 /** What an empty tier suggests, and what it asks Genie for. */
 const TIERS = [
   { name: "Main dish", request: "Add a main dish" },
@@ -50,29 +50,12 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
             <li key={item.dish_id} className="tier tier-full">
               <span className="tier-name">{item.name}</span>
               <span className="tier-price">{rupees(item.line_total)}</span>
-              <span
-                className="stepper"
-                role="group"
-                aria-label={`Quantity of ${item.name}`}
-              >
-                <button
-                  disabled={disabled}
-                  aria-label={item.quantity === 1 ? `Remove ${item.name}` : "One less"}
-                  onClick={() => onQuantity(item.dish_id, item.quantity - 1)}
-                >
-                  −
-                </button>
-                <output>
-                  <span key={item.quantity}>{item.quantity}</span>
-                </output>
-                <button
-                  disabled={disabled || item.quantity >= MAX_QUANTITY}
-                  aria-label="One more"
-                  onClick={() => onQuantity(item.dish_id, item.quantity + 1)}
-                >
-                  +
-                </button>
-              </span>
+              <Stepper
+                name={item.name}
+                quantity={item.quantity}
+                disabled={disabled}
+                onQuantity={(quantity) => onQuantity(item.dish_id, quantity)}
+              />
               {item.blocked_reasons.map((reason) => (
                 <span key={reason} className="warning">
                   {reason}

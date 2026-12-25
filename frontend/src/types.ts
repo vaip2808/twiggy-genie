@@ -33,7 +33,20 @@ export interface Restaurant {
 
 /** An open restaurant with food that is safe for the user. */
 export interface RestaurantHit extends Restaurant {
+  cuisine: string;
+  rating: number;
+  /** Of the fastest dish. */
+  eta_minutes: number;
   lowest_price: number;
+  top_dishes: DishHit[];
+}
+
+export interface DishHit {
+  id: string;
+  name: string;
+  price: number;
+  eta_minutes: number;
+  allergens: string[];
 }
 
 export interface LineItem {
@@ -89,7 +102,12 @@ export interface Usual {
 }
 
 export interface ChatHistory {
-  messages: { role: "user" | "genie"; text: string; tools: string[] }[];
+  messages: {
+    role: "user" | "genie";
+    text: string;
+    tools: string[];
+    restaurants?: RestaurantHit[];
+  }[];
   preview: Preview | null;
   answering: boolean;
   asked_again: boolean;
@@ -100,6 +118,7 @@ export type ChatEvent =
   | { type: "text"; data: { text: string } }
   | { type: "tool_start"; data: { step: number; tool: string } }
   | { type: "tool_end"; data: { step: number; tool: string; ok: boolean; summary: string } }
+  | { type: "restaurants"; data: { restaurants: RestaurantHit[] } }
   | { type: "cart"; data: Cart }
   | { type: "preview"; data: Preview }
   | { type: "confirm_again"; data: { confirmation_id: string } }

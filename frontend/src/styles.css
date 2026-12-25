@@ -774,7 +774,126 @@ legend {
   accent-color: var(--red);
 }
 
+/* Places Genie found, in a row to swipe through */
+.places > ul {
+  position: relative; /* keeps the hidden words inside the row */
+  display: flex;
+  gap: 1rem;
+  margin-inline: -0.25rem;
+  padding: 0.25rem 0.25rem 1rem;
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-dark) transparent;
+}
+.place {
+  display: flex;
+  flex: 0 0 min(18.5rem, 86%);
+  flex-direction: column;
+  gap: 0.875rem;
+  padding: 1.125rem;
+  scroll-snap-align: start;
+}
+.place header {
+  display: flex;
+  align-items: center;
+  gap: 0.875rem;
+}
+.place header img {
+  flex: none;
+  width: 5.25rem;
+  height: 5.25rem;
+  border-radius: 50%;
+}
+.place h3 {
+  font: 400 1.625rem/1.1 var(--display);
+  overflow-wrap: anywhere;
+}
+.place header p {
+  margin-top: 0.25rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.place-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem 0.75rem;
+  padding: 0.5rem 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--sand);
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+.place-facts li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.place-facts .icon {
+  color: var(--red);
+}
+.place-dishes > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+}
+.place-dishes > li + li {
+  border-top: 1px solid var(--line);
+}
+.place-dishes div {
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.place-dishes strong {
+  font-weight: 600;
+}
+.place-dishes small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.place-dishes .stepper {
+  flex: none;
+  justify-self: end;
+}
+.place-dishes .stepper output {
+  min-width: 1.75rem;
+}
+.add {
+  flex: none;
+  min-height: 2.25rem;
+  padding: 0 1.125rem;
+  border: 1px solid var(--red);
+  border-radius: 0.75rem;
+  background: var(--white);
+  color: var(--red);
+  font-weight: 600;
+}
+.add:hover:not(:disabled) {
+  background: var(--red);
+  color: var(--white);
+}
+.place-switch {
+  scroll-margin: 2rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 1rem;
+  padding: 0.75rem 0.875rem;
+  border-radius: 0.75rem;
+  background: var(--amber-light);
+  font-size: 0.9375rem;
+}
+.place-switch p {
+  flex-basis: 100%;
+}
+
 /* Order preview */
+.place,
 .preview,
 .order,
 .cart-empty,

@@ -27,7 +27,7 @@ export interface Step {
 
 export type Entry =
   | { kind: "user"; text: string }
-  | { kind: "genie"; text: string; steps: Step[] }
+  | { kind: "genie"; text: string; steps: Step[]; restaurants?: RestaurantHit[] }
   | { kind: "notice"; text: string }
   | { kind: "update"; text: string }; // the order moved on
 
@@ -117,6 +117,7 @@ function fromHistory(history: ChatHistory): Entry[] {
             text: DONE[tool] ?? "Used a tool",
             state: "ok",
           })),
+          restaurants: m.restaurants,
         },
   );
 }
@@ -176,6 +177,8 @@ function onEvent(state: State, event: ChatEvent): State {
         ),
       }));
     }
+    case "restaurants":
+      return reply(state, (e) => ({ ...e, restaurants: event.data.restaurants }));
     case "cart":
       return { ...state, cart: event.data };
     case "preview":
@@ -361,15 +364,27 @@ export function useSession(api: Api, onSignedOut: () => void) {
     [report],
   );
 
+  const changeCart = useCallback(
+    (work: () => Promise<Cart>) =>
+      act(async () => {
+        dispatch({ type: "cart", cart: await work() });
+        dispatch({ type: "dismissed" }); // the preview showed the old cart
+      }),
+    [act],
+  );
+
   const actions = useMemo(
     () => ({
       say: (message: string) => talk({ message }),
       confirm: (id: string) => talk({ confirm: id }),
+      add: (dishId: string) => changeCart(() => api.addItem(dishId)),
+      /** Only one restaurant fits in a cart. */
+      replaceCart: async (dishId: string) => {
+        await changeCart(api.clearCart);
+        await changeCart(() => api.addItem(dishId));
+      },
       setQuantity: (dishId: string, quantity: number) =>
-        act(async () => {
-          dispatch({ type: "cart", cart: await api.setQuantity(dishId, quantity) });
-          dispatch({ type: "dismissed" }); // it showed the old cart
-        }),
+        changeCart(() => api.setQuantity(dishId, quantity)),
       dismissPreview: () =>
         act(async () => {
           await api.dismissPreview();
@@ -391,7 +406,7 @@ export function useSession(api: Api, onSignedOut: () => void) {
         }),
       load,
     }),
-    [act, api, getWelcome, load, sync, talk],
+    [act, api, changeCart, getWelcome, load, sync, talk],
   );
 
   useTracking(api, state.order, dispatch);

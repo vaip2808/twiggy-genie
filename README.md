@@ -213,8 +213,8 @@ and the larger models allow only 20. One chat message uses about 2 to 5.
 | `DELETE /api/chat` | Start again |
 | `DELETE /api/chat/preview` | Cancel the waiting preview, so a later yes can't order it |
 
-Replies are server-sent events: `text`, `tool_start`, `tool_end`, `cart`, `preview`,
-`confirm_again`, `order`, and finally `done` (with token counts) or `error`.
+Replies are server-sent events: `text`, `tool_start`, `tool_end`,
+`restaurants`, `cart`, `preview`, `confirm_again`, `order`, and finally `done` (with token counts) or `error`.
 
 **When Genie may order.** Code decides this, not the model. `place_order` only runs when
 the user's latest message is a clear yes to a preview they were shown in an earlier

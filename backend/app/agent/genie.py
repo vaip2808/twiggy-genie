@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp
 
 from app import db
-from app.agent import llm, offers, private, store
+from app.agent import cards, llm, offers, private, store
 from app.agent.prompt import RULES
 from app.agent.store import Turn
 from app.agent.trace import describe
@@ -34,7 +34,10 @@ from app.services import catalog
 logger = logging.getLogger(__name__)
 
 MAX_TOOL_CALLS = 10
-LABEL = "thought\n"
+# Gemini sometimes starts a reply with a line that is only a label for itself.
+LABEL = re.compile(
+    r"\s*(?:thought|(?:user )?preferences|response|reply)\s*:?\s*\n", re.IGNORECASE
+)
 PIECE = re.compile(r"\s*(?:\S+\s*){1,3}")  # replies are shown three words at a time
 PIECE_DELAY = 0.05  # seconds
 SHOWING = 1.5  # at most this long for a whole reply
@@ -75,6 +78,7 @@ class Genie:
         self.mcp_app = mcp_app
         self.tool_calls = 0
         self.empty_search: dict | None = None  # the latest that found nothing
+        self.cards: list[dict] = []  # restaurants to show with the reply
         self.usage = {"model": "", "input_tokens": 0, "output_tokens": 0}
 
     async def run(self) -> None:
@@ -135,6 +139,8 @@ class Genie:
             if _has_words(reply.text):
                 await self._show(reply.text)
             if not reply.calls or out_of_calls:
+                if self.cards:
+                    self.emit("restaurants", {"restaurants": self.cards})
                 if not _has_words(reply.text):
                     sorry = "Sorry, I couldn't work that out. Could you rephrase it?"
                     await self._show(sorry)
@@ -257,6 +263,7 @@ class Genie:
         )
         if error:
             return {"error": error}
+        self.cards = cards.update(self.cards, name, result)
 
         if name == "preview_order":
             await self._set_waiting(result["confirmation_id"])
@@ -298,9 +305,8 @@ class Genie:
 
 
 def _without_label(text: str) -> str:
-    """Gemini sometimes starts a reply with a line that only says "thought"."""
-    start = text.lstrip()
-    return start[len(LABEL) :] if start.lower().startswith(LABEL) else text
+    label = LABEL.match(text)
+    return text[label.end() :] if label else text
 
 
 def _has_words(text: str) -> bool:

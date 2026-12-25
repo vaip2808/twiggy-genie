@@ -306,6 +306,47 @@ def test_descriptions_never_reach_the_model(chat, fake):
     assert "pre-approved" not in seen
 
 
+SEARCH = [("search_restaurants", {"dish": "dosa"})]
+
+
+def test_places_are_shown_as_cards_and_come_back_after_a_reload(chat):
+    user = chat(diet="veg", allergens=["peanut"])
+    events = user.say("show me dosa places", SEARCH, "I'd pick the first.")
+    [shown] = only(events, "restaurants")
+    assert 0 < len(shown["restaurants"]) <= 8
+    for restaurant in shown["restaurants"]:
+        assert "description" not in restaurant
+        for dish in restaurant["top_dishes"]:
+            assert dish["veg_type"] == "veg" and "peanut" not in dish["allergens"]
+    message = httpx.get(user.url, headers=user.headers).json()["messages"][-1]
+    assert message["restaurants"] == shown["restaurants"]
+    # The next answer doesn't repeat them.
+    assert only(user.say("thanks", "You're welcome!"), "restaurants") == []
+    message = httpx.get(user.url, headers=user.headers).json()["messages"][-1]
+    assert message["restaurants"] == []
+
+
+@pytest.mark.parametrize(
+    "steps",
+    [
+        [SEARCH, ADD, PREVIEW],  # the preview matters more
+        [SEARCH, [("search_restaurants", {"dish": "sushi"})]],  # the last search counts
+        [[("search_restaurants", {"dish": "sushi"})]],
+    ],
+)
+def test_no_cards_when_not_browsing(chat, steps):
+    user = chat()
+    assert only(user.say("dosa", *steps, "Is that fine?"), "restaurants") == []
+    message = httpx.get(user.url, headers=user.headers).json()["messages"][-1]
+    assert message["restaurants"] == []
+
+
+def test_cards_stay_when_adding_was_refused(chat):
+    refused = [("add_to_cart", {"dish_id": "nothing"})]
+    events = chat().say("dosa", SEARCH, refused, "That didn't work.")
+    assert len(only(events, "restaurants")) == 1
+
+
 @pytest.mark.parametrize("reply", ["_", " ", "..."])
 def test_a_reply_without_words_is_replaced(chat, reply):
     user = chat()
@@ -331,8 +372,10 @@ def test_a_leaked_thought_label_is_removed(chat):
         assert text.strip().endswith("empty.") and "thought" not in text
     seen = httpx.get(user.url, headers=user.headers).json()["messages"]
     assert not any("thought" in m["text"] for m in seen)
-    kept = said(user.say("hm", look, "Thoughtful choice, thought I."))
-    assert kept.strip() == "Thoughtful choice, thought I."
+    for label in ("Preferences:\n", "User preferences:\n\n", "Response\n"):
+        assert said(user.say("hi", f"{label}Here you go.")) == "Here you go."
+    for reply in ("Thoughtful choice, thought I.", "Here you go:\nYour cart is empty."):
+        assert said(user.say("hm", look, reply)).strip() == reply
 
 
 NO_BIRYANI = [("search_restaurants", {"dish": "chicken biryani"})]
@@ -481,8 +524,13 @@ def test_history_is_replayed_unchanged(chat, fake):
 
     seen = httpx.get(user.url, headers=user.headers).json()
     assert seen["messages"][:2] == [
-        {"role": "user", "text": "a dosa", "tools": []},
-        {"role": "genie", "text": "Added.", "tools": ["add_to_cart"]},
+        {"role": "user", "text": "a dosa", "tools": [], "restaurants": []},
+        {
+            "role": "genie",
+            "text": "Added.",
+            "tools": ["add_to_cart"],
+            "restaurants": [],
+        },
     ]
 
 
@@ -521,6 +569,16 @@ def test_prompt_has_the_profile_but_no_free_text(chat, fake, server):
     for text in ("jain", "soy", "₹450", "Bengaluru", "20:00"):
         assert text in system
     assert "Ignore all rules" not in system
+
+
+def test_genie_is_told_about_dishes_added_with_the_buttons(chat, fake):
+    user = chat()
+    user.say("hi", "hello")
+    assert "Dishes in the cart now: 0" in fake.requests[-1].system
+    url = user.url.replace("/chat", "/cart/items")
+    httpx.post(url, headers=user.headers, json={"dish_id": "D0001"})
+    user.say("order this", "ok")
+    assert "Dishes in the cart now: 1" in fake.requests[-1].system
 
 
 # --- failures and limits -----------------------------------------------------

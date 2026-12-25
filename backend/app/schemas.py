@@ -324,6 +324,9 @@ class ChatMessageOut(BaseModel):
     role: Literal["user", "genie"]
     text: str
     tools: list[str] = Field(description="Tools Genie used before this reply")
+    restaurants: list[RestaurantHit] = Field(
+        default=[], description="Shown as cards with this reply"
+    )
 
 
 class ChatOut(BaseModel):

@@ -10,10 +10,11 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app import clock, db
+from app.agent import cards
 from app.agent.consent import is_clear_yes
 from app.agent.prompt import system_prompt
 from app.errors import Conflict
-from app.models import Chat, ChatMessage
+from app.models import Cart, Chat, ChatMessage
 from app.schemas import ChatIn, ChatMessageOut, ChatOut
 from app.services import auth, limits, orders
 
@@ -80,6 +81,7 @@ def begin_turn(token: str, data: ChatIn) -> Turn:
                 "That preview is out of date. Ask Genie for a new one.",
                 code="confirmation_outdated",
             )
+        cart = session.get(Cart, user.id)
         said_yes = data.confirm is not None or is_clear_yes(data.message)
 
         message = types.Content(
@@ -91,7 +93,7 @@ def begin_turn(token: str, data: ChatIn) -> Turn:
         turn = Turn(
             user_id=user.id,
             token=token,
-            system=system_prompt(user, now),
+            system=system_prompt(user, len(cart.items) if cart else 0, now),
             history=_recent(_load(session, user.id)),
             confirmation_id=chat.confirmation_id,
             asked_again=chat.asked_again,
@@ -132,14 +134,27 @@ def read_chat(token: str) -> ChatOut:
         waiting = chat.confirmation_id if chat else None
         messages: list[ChatMessageOut] = []
         tools: list[str] = []
+        shown: list[dict] = []
         for content in _load(session, user.id):
             text = "".join(p.text or "" for p in content.parts or [])
             tools += [p.function_call.name for p in content.parts if p.function_call]
+            for part in content.parts:
+                answer = part.function_response
+                if answer and "error" not in answer.response:
+                    shown = cards.update(shown, answer.name, answer.response)
             if text and content.role == "user":
                 messages.append(ChatMessageOut(role="user", text=text, tools=[]))
-                tools = []
+                tools, shown = [], []
             elif text:
-                messages.append(ChatMessageOut(role="genie", text=text, tools=tools))
+                calling = any(p.function_call for p in content.parts)
+                messages.append(
+                    ChatMessageOut(
+                        role="genie",
+                        text=text,
+                        tools=tools,
+                        restaurants=[] if calling else shown,
+                    )
+                )
                 tools = []
         return ChatOut(
             messages=messages,

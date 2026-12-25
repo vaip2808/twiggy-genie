@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { cravings } from "../food";
 import { formatReply, rupees } from "../format";
@@ -6,6 +6,7 @@ import { type Entry, replyIndex, type State, type Step, type useSession } from "
 import { LANGUAGES, type Language, useVoice } from "../voice";
 import { Icon, type IconName } from "./Icon";
 import { PreviewCard } from "./PreviewCard";
+import { RestaurantCards } from "./RestaurantCards";
 
 const IDEAS: { icon: IconName; text: string }[] = [
   { icon: "bolt", text: "Something spicy under ₹300 that gets here fast" },
@@ -137,7 +138,17 @@ export function Chat({ state, actions, ask }: Props) {
             </section>
           )}
           {entries.map((entry, i) => (
-            <Message key={i} entry={entry} writing={busy && i === replyIndex(entries)} />
+            <Fragment key={i}>
+              <Message entry={entry} writing={busy && i === replyIndex(entries)} />
+              {entry.kind === "genie" && !!entry.restaurants?.length && (
+                <RestaurantCards
+                  restaurants={entry.restaurants}
+                  cart={state.cart}
+                  disabled={busy}
+                  actions={actions}
+                />
+              )}
+            </Fragment>
           ))}
           {preview && !busy && (
             <PreviewCard
