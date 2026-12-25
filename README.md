@@ -113,7 +113,7 @@ Everything except signup, login and the test token needs `Authorization: Bearer 
 | `POST /api/auth/signup`, `/login`, `/logout` | Accounts and tokens |
 | `GET`, `PATCH /api/profile` | Address, diet, allergens, budget |
 | `POST /api/eval/token` | Fresh test user |
-| `GET /api/restaurants` | Search by `cuisine`, `dish`, `restaurant`, `veg`, `max_price`, `min_spice`, `min_rating`, `max_eta` |
+| `GET /api/restaurants` | Search by `text` (dish, restaurant or cuisine), `cuisine`, `dish`, `restaurant`, `veg`, `max_price`, `min_spice`, `min_rating`, `max_eta` |
 | `GET /api/restaurants/{id}/menu` | Menu, with each dish marked allowed or blocked |
 | `GET`, `DELETE /api/cart` | View or clear the cart |
 | `POST /api/cart/items` | Add a dish: `dish_id`, `quantity` |
@@ -205,6 +205,8 @@ Set `GEMINI_API_KEY` in `backend/.env` ([get a key](https://aistudio.google.com/
 quota, Genie moves to the next and skips the failed one for five minutes. Free quotas are
 small. On 2026-12-24, `gemini-3.5-flash-lite` stopped after roughly 430 requests in a day,
 and the larger models allow only 20. One chat message uses about 2 to 5.
+When the first model has no requests left today and no other answers, Genie says so. Browsing,
+the cart and **Review order** don't use Gemini, so people can still order.
 
 | Endpoint | Purpose |
 |---|---|

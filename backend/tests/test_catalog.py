@@ -344,3 +344,46 @@ def test_unknown_restaurant_and_bad_params(client, login_as):
     for params in ({"max_price": 0}, {"min_rating": 6}, {"max_eta": -1}, {"limit": 0}):
         response = client.get("/api/restaurants", headers=headers, params=params)
         assert response.status_code == 422
+
+
+@pytest.mark.parametrize("word", ["mutton", "lamb"])
+@pytest.mark.parametrize("city", CITY_CENTRES)
+def test_mutton_is_found_in_every_city(client, login_as, city, word):
+    """Three cities only sell it as Rogan Josh, whose name doesn't say mutton."""
+    kinds = ("Mutton Biryani", "Rogan Josh")
+    want = expected(city, lambda r, d: d["name"].startswith(kinds))
+    assert_matches(search(client, login_as(city=city), dish=word), want)
+
+
+def test_mutton_biryani_is_not_rogan_josh(client, login_as):
+    assert search(client, login_as(city="Delhi"), dish="mutton biryani") == {}
+
+
+@pytest.mark.parametrize(
+    ("text", "matches"),
+    [
+        ("masala dosa", lambda r, d: "masala dosa" in d["name"].lower()),
+        ("chaat hub", lambda r, d: "chaat hub" in r["name"].lower()),
+        ("Desserts", lambda r, d: r["cuisine"] == "Desserts"),
+        (
+            "chaat",
+            lambda r, d: "chaat" in r["name"].lower() or "chaat" in d["name"].lower(),
+        ),
+    ],
+)
+def test_one_search_for_dishes_restaurants_and_cuisines(
+    client, login_as, text, matches
+):
+    want = expected("Bengaluru", matches)
+    assert_matches(search(client, login_as(city="Bengaluru"), text=text), want)
+
+
+def test_text_search_hides_unsafe_dishes(client, login_as):
+    headers = login_as("veg", [], "Chennai")
+    assert search(client, headers, text="prawn curry") == {}
+    assert (
+        client.get(
+            "/api/restaurants", headers=headers, params={"text": "%"}
+        ).status_code
+        == 422
+    )

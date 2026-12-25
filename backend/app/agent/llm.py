@@ -23,6 +23,7 @@ RETRY_DELAY = 1.5
 CALL_TIMEOUT = 40  # seconds
 FIRST_CHUNK_TIMEOUT = 8  # an overloaded model often hangs instead of failing
 SKIP_SECONDS = 300  # how long to avoid a model that just failed
+SKIP_USED_UP_SECONDS = 3600  # or that has no requests left today
 
 
 @dataclass
@@ -64,6 +65,7 @@ class Gemini:
         )
         self._models = models
         self._skip_until: dict[str, float] = {}
+        self._used_up_until: dict[str, float] = {}
 
     async def stream(self, request: Request) -> AsyncIterator[str | Reply]:
         for round_number in range(ROUNDS):
@@ -86,11 +88,18 @@ class Gemini:
                     status = getattr(exc, "code", type(exc).__name__)
                     out_of_quota = out_of_quota and status == 429
                     logger.warning("Gemini model %s failed: %s", model, status)
-                    self._skip_until[model] = time.monotonic() + SKIP_SECONDS
+                    now = time.monotonic()
+                    self._skip_until[model] = now + SKIP_SECONDS
+                    if _used_up_today(exc):
+                        until = now + SKIP_USED_UP_SECONDS
+                        self._skip_until[model] = self._used_up_until[model] = until
                     if started:  # the user has seen half a reply, so don't restart
                         raise Unavailable(_BUSY) from exc
             if out_of_quota:  # retrying at once can't help
                 break
+        # The first model answers nearly everything; the others allow far less.
+        if self._used_up_until.get(self._models[0], 0) > time.monotonic():
+            raise Unavailable(_USED_UP, code="daily_limit")
         raise Unavailable(_BUSY)
 
     def _candidates(self) -> list[str]:
@@ -151,7 +160,18 @@ async def _chain(first, rest):
             yield item
 
 
+def _used_up_today(exc: Exception) -> bool:
+    """Google names the limit that was reached: per minute or per day."""
+    return getattr(exc, "code", None) == 429 and "PerDay" in str(
+        getattr(exc, "details", "")
+    )
+
+
 _BUSY = "Genie is busy right now. Please try again in a minute."
+_USED_UP = (
+    "Genie has reached today's free limit, which resets in the early afternoon. "
+    "You can still browse restaurants and order from your cart."
+)
 
 
 @lru_cache

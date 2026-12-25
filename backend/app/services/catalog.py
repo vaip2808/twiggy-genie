@@ -4,7 +4,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session, contains_eager, selectinload
 
 from app.domain import VegType
@@ -26,12 +26,16 @@ from app.services.hours import is_open_now
 TOP_DISHES = 3
 ALTERNATIVES = 3
 
+# What people call a dish whose name doesn't say it. Rogan Josh is a mutton curry.
+ALSO_CALLED = {"mutton": ["rogan josh"], "lamb": ["mutton", "rogan josh"]}
+
 
 @dataclass(frozen=True, kw_only=True)
 class SearchFilters:
     cuisine: str | None = None
     dish: str | None = None
     restaurant: str | None = None
+    text: str | None = None  # in the name of a dish, a restaurant or a cuisine
     veg: bool = False
     max_price: int | None = None
     min_spice: int | None = None
@@ -64,6 +68,11 @@ def _name_words(text: str) -> list[str]:
     return [w[:-1] if len(w) > 3 and w.lower().endswith("s") else w for w in words]
 
 
+def _dish_is_called(word: str):
+    names = [word, *ALSO_CALLED.get(word.lower(), [])]
+    return or_(*(Dish.name.icontains(name, autoescape=True) for name in names))
+
+
 def all_food_names(db: Session) -> tuple[list[str], list[str]]:
     """Every dish name and cuisine Twiggy knows, in any city."""
     dishes = db.scalars(select(Dish.name).distinct()).all()
@@ -87,10 +96,21 @@ def search_restaurants(
         )
     if filters.dish is not None:
         for word in _name_words(filters.dish):
-            query = query.where(Dish.name.icontains(word, autoescape=True))
+            query = query.where(_dish_is_called(word))
     if filters.restaurant is not None:
         for word in _name_words(filters.restaurant):
             query = query.where(Restaurant.name.icontains(word, autoescape=True))
+    if filters.text is not None:
+        words = _name_words(filters.text)
+        query = query.where(
+            or_(
+                and_(*(_dish_is_called(w) for w in words)),
+                and_(*(Restaurant.name.icontains(w, autoescape=True) for w in words)),
+                and_(
+                    *(Restaurant.cuisine.icontains(w, autoescape=True) for w in words)
+                ),
+            )
+        )
     if filters.min_rating is not None:
         query = query.where(Restaurant.rating >= filters.min_rating)
     if filters.veg:

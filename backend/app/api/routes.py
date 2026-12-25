@@ -77,6 +77,13 @@ def search_restaurants(
     restaurant: Annotated[
         str | None, Query(max_length=100, description="Words in the restaurant name")
     ] = None,
+    text: Annotated[
+        str | None,
+        Query(
+            max_length=100,
+            description="Words in the name of a dish, a restaurant or a cuisine",
+        ),
+    ] = None,
     veg: Annotated[bool, Query(description="Only count vegetarian dishes")] = False,
     max_price: Annotated[int | None, Query(gt=0, le=1_000_000)] = None,
     min_spice: Annotated[int | None, Query(ge=0, le=5)] = None,
@@ -90,6 +97,7 @@ def search_restaurants(
         cuisine=cuisine,
         dish=dish,
         restaurant=restaurant,
+        text=text,
         veg=veg,
         max_price=max_price,
         min_spice=min_spice,

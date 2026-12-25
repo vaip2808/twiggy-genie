@@ -27,7 +27,7 @@ class Settings(BaseSettings):
 
     gemini_api_key: SecretStr | None = None
     gemini_models: str = (
-        "gemini-3.5-flash-lite,gemini-3.8-flash,gemini-3.6-flash"  # tried in order
+        "gemini-3.5-flash-lite,gemini-3.6-flash,gemini-3.8-flash"  # tried in order
     )
     chat_per_minute: int = Field(default=10, gt=0)
     chat_per_day: int = Field(default=100, gt=0)

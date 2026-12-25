@@ -36,6 +36,10 @@ def ask(monkeypatch):
             what = behaviour[model]
             if what == "quota":
                 raise errors.ClientError(429, {"error": {"message": "quota"}})
+            if what == "used up":
+                violation = {"quotaId": "GenerateRequestsPerDayPerProjectPerModel"}
+                details = {"error": {"details": [{"violations": [violation]}]}}
+                raise errors.ClientError(429, details)
             if what == "fail":
                 raise OVERLOADED
             if what == "hang":
@@ -60,7 +64,8 @@ def ask(monkeypatch):
 
         try:
             *texts, reply = asyncio.run(collect())
-        except Unavailable:
+        except Unavailable as exc:
+            _ask.problem = exc.code
             return None, None, tried
         return texts, reply, tried
 
@@ -94,3 +99,17 @@ def test_gives_up_when_every_model_fails(ask):
 
 def test_no_second_round_when_out_of_quota(ask):
     assert ask(a="quota", b="quota") == (None, None, ["a", "b"])
+    assert ask.problem == "unavailable"  # per minute, so trying again soon helps
+
+
+@pytest.mark.parametrize("other", ["used up", "quota", "fail", "hang"])
+def test_says_so_when_the_daily_limit_is_reached(ask, other):
+    ask(a="used up", b=other)
+    assert ask.problem == "daily_limit"
+
+
+def test_another_model_answers_after_the_daily_limit(ask):
+    assert ask(a="used up", b="ok")[2] == ["a", "b"]
+    assert ask(a="used up", b="ok")[2] == ["b"]
+    ask(a="used up", b="fail")
+    assert ask.problem == "daily_limit"
