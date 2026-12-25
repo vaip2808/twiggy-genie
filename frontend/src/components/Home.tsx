@@ -1,12 +1,15 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import type { Api } from "../api";
 import { rupees } from "../format";
 import { useSession } from "../session";
 import { Chat } from "./Chat";
+import { Icon, Logo } from "./Icon";
 import { OrderCard, STATUS_TEXT } from "./OrderCard";
 import { ProfileDialog } from "./ProfileDialog";
 import { Tiffin } from "./Tiffin";
+
+const GENIE_STATUS = { ready: "Genie ready", busy: "Thinking", offline: "Offline" };
 
 interface Props {
   api: Api;
@@ -22,7 +25,13 @@ export function Home({ api, onSignedOut }: Props) {
   const [showProfile, setShowProfile] = useState(false);
   const [showCart, setShowCart] = useState(false); // only matters on small screens
 
+  // A new object every time, so the same request can be asked for twice.
+  const [ask, setAsk] = useState<{ text: string } | null>(null);
+  const online = useOnline();
+
   const { cart, order } = state;
+  const failed = !state.loaded && state.entries.length > 0;
+  const status = !online || failed ? "offline" : state.busy ? "busy" : "ready";
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const summary = count
     ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total)}`
@@ -33,14 +42,19 @@ export function Home({ api, onSignedOut }: Props) {
   return (
     <div className="home">
       <header className="top">
-        <h1 className="brand">Twiggy Genie</h1>
+        <h1 className="brand">
+          <Logo />
+        </h1>
+        <p className={`genie-status genie-${status}`}>{GENIE_STATUS[status]}</p>
         <nav>
           {state.entries.length > 0 && (
             <button onClick={actions.clearChat} disabled={state.busy}>
               New chat
             </button>
           )}
-          <button onClick={() => setShowProfile(true)}>Profile</button>
+          <button onClick={() => setShowProfile(true)}>
+            <Icon name="person" size={22} /> Profile
+          </button>
         </nav>
       </header>
       <button
@@ -53,12 +67,23 @@ export function Home({ api, onSignedOut }: Props) {
         <span>{showCart ? "Back to chat" : "View"}</span>
       </button>
       <div className={showCart ? "columns columns-cart" : "columns"}>
-        <Chat state={state} actions={actions} />
+        <Chat state={state} actions={actions} ask={ask} />
         <aside id="cart" aria-label="Cart and order">
           {order && (
             <OrderCard order={order} onCancel={() => actions.cancelOrder(order.id)} />
           )}
-          <Tiffin cart={cart} disabled={state.busy} onQuantity={actions.setQuantity} />
+          <Tiffin
+            cart={cart}
+            disabled={state.busy}
+            onQuantity={actions.setQuantity}
+            onAsk={(text) => {
+              setAsk({ text });
+              setShowCart(false);
+            }}
+          />
+          <p className="promise">
+            <Icon name="shield" size={20} /> Nothing is ordered until you say yes.
+          </p>
         </aside>
       </div>
       {showProfile && (
@@ -71,4 +96,18 @@ export function Home({ api, onSignedOut }: Props) {
       )}
     </div>
   );
+}
+
+function useOnline(): boolean {
+  const [online, setOnline] = useState(navigator.onLine);
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+  return online;
 }

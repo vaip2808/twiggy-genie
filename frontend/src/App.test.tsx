@@ -277,7 +277,7 @@ test("a wrong password shows the server's message", async () => {
   render(<App />);
   await user.type(screen.getByLabelText("Email"), "a@example.com");
   await user.type(screen.getByLabelText("Password"), "nope");
-  await user.click(screen.getByRole("button", { name: "Log in" }));
+  await user.click(screen.getByRole("button", { name: "Log in to Genie" }));
   expect((await screen.findByRole("alert")).textContent).toBe("Wrong email or password.");
 });
 
@@ -502,4 +502,38 @@ test("there is no microphone button where the browser can't listen", async () =>
   render(<App />);
   await screen.findByText("Your cart");
   expect(screen.queryByRole("button", { name: "Speak" })).toBeNull();
+});
+
+test("an empty tier fills the message box, and nothing is sent", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: /Side or bread/ }));
+  const box = screen.getByLabelText<HTMLTextAreaElement>("Message to Genie");
+  expect(box.value).toBe("Add a side or bread");
+  expect(document.activeElement).toBe(box);
+  expect(sent("/chat")).toHaveLength(0);
+});
+
+test("dishes fill the tiers", async () => {
+  server.cart = cart;
+  render(<App />);
+  expect(await screen.findByText("1 dish")).toBeTruthy();
+  expect(screen.getByText("Masala Dosa")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /Main dish/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /Tier 2/ })).toBeTruthy();
+});
+
+test("the status shows when Genie can't be reached", async () => {
+  server.answers["GET /cart"] = () => fail(503, "unavailable", "Try later.");
+  render(<App />);
+  expect(await screen.findByText("Offline")).toBeTruthy();
+  expect(screen.queryByText("Genie ready")).toBeNull();
+});
+
+test("Forgot password says honestly that it isn't available", async () => {
+  localStorage.clear();
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(screen.getByRole("button", { name: "Forgot password?" }));
+  expect(screen.getByRole("status").textContent).toContain("isn’t available yet");
 });

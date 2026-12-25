@@ -3,26 +3,35 @@ import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { formatReply } from "../format";
 import { type Entry, replyIndex, type State, type Step, type useSession } from "../session";
 import { LANGUAGES, type Language, useVoice } from "../voice";
+import { Icon, type IconName } from "./Icon";
 import { PreviewCard } from "./PreviewCard";
 
-const IDEAS = [
-  "Something spicy under ₹300 that gets here fast",
-  "Dinner for two, not too spicy",
-  "Aaj kuch halka khana hai",
-  "A dosa from a well-rated place",
+const IDEAS: { icon: IconName; text: string }[] = [
+  { icon: "bolt", text: "Something spicy under ₹300 that gets here fast" },
+  { icon: "group", text: "Dinner for two, not too spicy" },
+  { icon: "leaf", text: "Aaj kuch halka khana hai" },
+  { icon: "star", text: "A dosa from a well-rated place" },
 ];
 
 interface Props {
   state: State;
   actions: ReturnType<typeof useSession>["actions"];
+  /** A request from elsewhere on the page, to put in the message box. */
+  ask: { text: string } | null;
 }
 
-export function Chat({ state, actions }: Props) {
+export function Chat({ state, actions, ask }: Props) {
   const { entries, busy, loaded, preview, usual } = state;
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true); // false once the user scrolls up to read
+
+  useEffect(() => {
+    if (!ask) return;
+    setDraft(ask.text);
+    input.current?.focus();
+  }, [ask]);
 
   const voice = useVoice((text) => void say(text, true));
   const answerAloud = useRef(false); // the last message was spoken
@@ -90,15 +99,21 @@ export function Chat({ state, actions }: Props) {
               <p>Tell Genie a dish, a mood, a budget or how soon you need it.</p>
               <ul>
                 {usual?.restaurant && usual.can_order_now && (
-                  <li>
+                  <li className="usual">
                     <button onClick={() => say("My usual, please")}>
-                      Your usual from {usual.restaurant.name}?
+                      <Icon name="clock" />
+                      <span>Your usual from {usual.restaurant.name}?</span>
+                      <Icon name="arrow" size={20} />
                     </button>
                   </li>
                 )}
-                {IDEAS.map((idea) => (
-                  <li key={idea}>
-                    <button onClick={() => say(idea)}>{idea}</button>
+                {IDEAS.map(({ icon, text }) => (
+                  <li key={text}>
+                    <button onClick={() => say(text)}>
+                      <Icon name={icon} />
+                      <span>{text}</span>
+                      <Icon name="arrow" size={20} />
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -133,35 +148,37 @@ export function Chat({ state, actions }: Props) {
           if (!voice.listening) void say(draft);
         }}
       >
-        <textarea
-          ref={input}
-          rows={1}
-          maxLength={1000}
-          aria-label="Message to Genie"
-          placeholder={voice.listening ? "Listening" : "Message Genie"}
-          readOnly={voice.listening}
-          value={voice.listening ? voice.heard : draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={onKeyDown}
-        />
-        {voice.supported && (
+        <div className="composer-bar">
+          <textarea
+            ref={input}
+            rows={1}
+            maxLength={1000}
+            aria-label="Message to Genie"
+            placeholder={voice.listening ? "Listening" : "Message Genie"}
+            readOnly={voice.listening}
+            value={voice.listening ? voice.heard : draft}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={onKeyDown}
+          />
+          {voice.supported && (
+            <button
+              type="button"
+              className="mic"
+              aria-label={voice.listening ? "Stop and send" : "Speak"}
+              aria-pressed={voice.listening}
+              disabled={busy || !loaded}
+              onClick={voice.listening ? voice.finish : voice.listen}
+            >
+              <Icon name="mic" />
+            </button>
+          )}
           <button
-            type="button"
-            className="mic"
-            aria-label={voice.listening ? "Stop and send" : "Speak"}
-            aria-pressed={voice.listening}
-            disabled={busy || !loaded}
-            onClick={voice.listening ? voice.finish : voice.listen}
+            className="button-primary"
+            disabled={busy || !loaded || voice.listening || !draft.trim()}
           >
-            <MicIcon />
+            <Icon name="send" size={22} /> Send
           </button>
-        )}
-        <button
-          className="button-primary"
-          disabled={busy || !loaded || voice.listening || !draft.trim()}
-        >
-          Send
-        </button>
+        </div>
         {voice.used && (
           <div className="voice">
             {voice.problem && <p role="alert">{voice.problem}</p>}
@@ -187,26 +204,13 @@ export function Chat({ state, actions }: Props) {
               />{" "}
               Read replies aloud
             </label>
-            <small>Your browser may send your speech to its maker to turn it into text.</small>
+            <small>
+              Your browser may send your speech to its maker to turn it into text.
+            </small>
           </div>
         )}
       </form>
     </main>
-  );
-}
-
-function MicIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-      <rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor" />
-      <path
-        d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 

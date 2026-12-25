@@ -1,5 +1,6 @@
-import "@fontsource/baloo-2/600.css";
-import "@fontsource/baloo-2/700.css";
+import "@fontsource-variable/bricolage-grotesque/opsz.css";
+import "@fontsource/instrument-serif/400.css";
+import "@fontsource/source-code-pro/500.css";
 import "@fontsource/mukta/400.css";
 import "@fontsource/mukta/600.css";
 import "./styles.css";
