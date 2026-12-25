@@ -104,8 +104,8 @@ export function Chat({ state, actions, ask }: Props) {
               <p>Tell Genie a dish, a mood, a budget or how soon you need it.</p>
               {foods.length > 0 && (
                 <ul className="cravings" aria-label="Kinds of food you can order now">
-                  {foods.map(({ cuisine, photo, request, from }) => (
-                    <li key={cuisine}>
+                  {foods.map(({ cuisine, photo, request, from }, i) => (
+                    <li key={cuisine} style={{ animationDelay: `${i * 80}ms` }}>
                       <button onClick={() => say(request)}>
                         <img src={photo} width={320} height={320} alt="" />
                         <strong>{cuisine}</strong>

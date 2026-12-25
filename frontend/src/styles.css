@@ -506,7 +506,7 @@ legend {
   min-height: 0;
 }
 .log {
-  overflow-y: auto;
+  overflow: hidden auto;
   scrollbar-width: thin;
   scrollbar-color: var(--line-dark) transparent;
   overscroll-behavior: contain;
@@ -552,6 +552,28 @@ legend {
   background: none;
   line-height: 1.35;
 }
+/* The plates roll in from the right, one after the other. */
+.cravings li {
+  animation: serve 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.cravings li img {
+  animation: roll 0.7s cubic-bezier(0.2, 0.9, 0.3, 1) backwards;
+}
+.cravings li button,
+.cravings li img {
+  animation-delay: inherit; /* each plate rolls while it slides */
+}
+@keyframes serve {
+  from {
+    transform: translateX(min(60vw, 28rem));
+    opacity: 0;
+  }
+}
+@keyframes roll {
+  from {
+    transform: rotate(200deg);
+  }
+}
 .cravings img {
   width: 100%;
   max-width: 9.5rem;
@@ -559,10 +581,22 @@ legend {
   margin-bottom: 0.75rem;
   border-radius: 50%;
   box-shadow: 0 0.625rem 1.5rem rgb(92 22 11 / 0.22);
-  transition: transform 0.35s cubic-bezier(0.3, 1.6, 0.6, 1);
+  transition:
+    transform 0.35s cubic-bezier(0.3, 1.6, 0.6, 1),
+    box-shadow 0.35s;
 }
-.cravings button:hover img {
-  transform: translateY(-0.375rem) rotate(8deg) scale(1.05);
+/* Only for a real pointer: on a touch screen the lift would stay after the tap. */
+@media (hover: hover) {
+  .cravings button:hover img {
+    transform: translateY(-0.75rem) scale(1.07);
+    box-shadow: 0 1.5rem 2rem rgb(92 22 11 / 0.26);
+  }
+}
+.cravings button:focus-visible img {
+  transform: translateY(-0.75rem) scale(1.07);
+}
+.cravings button:active img {
+  transform: scale(0.96);
 }
 .cravings strong {
   font-weight: 600;
@@ -772,6 +806,15 @@ legend {
 }
 .voice input {
   accent-color: var(--red);
+}
+
+/* A plate on its way to the tiffin */
+.flying {
+  position: fixed;
+  z-index: 9;
+  border-radius: 50%;
+  box-shadow: 0 1rem 1.5rem rgb(92 22 11 / 0.25);
+  pointer-events: none;
 }
 
 /* Places Genie found, in a row to swipe through */
@@ -1039,7 +1082,7 @@ button.tier:hover {
   border-radius: 0.9375rem;
   background: var(--white);
   color: var(--ink);
-  animation: stack 0.55s ease-in;
+  animation: stack 0.55s ease-in backwards;
 }
 /* The dish drops in, squashes a little and settles. */
 @keyframes stack {

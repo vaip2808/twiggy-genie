@@ -1,7 +1,7 @@
 // The whole app in a simulated browser, with a fake API that streams real event text.
 import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { CuisinePicture } from "./components/Pictures";
@@ -600,6 +600,61 @@ test("places are cards, and Add puts a dish in the cart", async () => {
   expect(await within(card).findByRole("group", { name: "Quantity of Masala Dosa" })).toBeTruthy();
   expect(screen.getByText("1 dish")).toBeTruthy();
   expect(sent("/chat")).toHaveLength(1); // nothing was ordered or said
+});
+
+describe("an added dish flies to the cart", () => {
+  const animate = vi.fn(() => ({}) as Animation);
+  let still = false;
+
+  beforeEach(() => {
+    still = false;
+    animate.mockClear();
+    Element.prototype.animate = animate;
+    Element.prototype.scrollIntoView = vi.fn();
+    vi.stubGlobal("matchMedia", () => ({ matches: still }));
+    vi.stubGlobal("CSS", { escape: (text: string) => text });
+    server.history.messages = [
+      { role: "user", text: "dosa", tools: [] },
+      { role: "genie", text: "Here", tools: [], restaurants: [dosaCorner] },
+    ];
+    server.answers["POST /cart/items"] = () => Response.json(cart);
+  });
+  afterEach(() => {
+    document.querySelectorAll(".flying").forEach((plate) => plate.remove());
+    Reflect.deleteProperty(Element.prototype, "animate");
+    Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    vi.unstubAllGlobals();
+  });
+
+  async function addDosa() {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: /Add Masala Dosa/ }));
+  }
+  const flying = () => document.querySelectorAll(".flying");
+
+  test("once the server has accepted it, and is tidied away", async () => {
+    await addDosa();
+    await waitFor(() => expect(flying()).toHaveLength(1));
+    expect(flying()[0]?.getAttribute("aria-hidden")).toBe("true");
+    const flight = animate.mock.results[0]?.value as Animation;
+    flight.onfinish?.({} as AnimationPlaybackEvent);
+    expect(flying()).toHaveLength(0);
+  });
+
+  test("but not when the server refuses it", async () => {
+    server.answers["POST /cart/items"] = () => fail(409, "restaurant_closed", "It is closed.");
+    await addDosa();
+    await screen.findByText("It is closed.");
+    expect(animate).not.toHaveBeenCalled();
+  });
+
+  test("but not for people who asked for less movement", async () => {
+    still = true;
+    await addDosa();
+    await screen.findByText("1 dish");
+    expect(animate).not.toHaveBeenCalled();
+  });
 });
 
 test("adding from another restaurant asks before it replaces the cart", async () => {

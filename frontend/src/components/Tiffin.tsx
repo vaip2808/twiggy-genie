@@ -47,7 +47,7 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
         </h3>
         <ul>
           {items.map((item) => (
-            <li key={item.dish_id} className="tier tier-full">
+            <li key={item.dish_id} data-dish={item.dish_id} className="tier tier-full">
               <span className="tier-name">{item.name}</span>
               <span className="tier-price">{rupees(item.line_total)}</span>
               <Stepper

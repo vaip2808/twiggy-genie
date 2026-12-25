@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
+import { flyToTiffin } from "../flight";
 import { FOOD } from "../food";
 import { rupees } from "../format";
 import type { useSession } from "../session";
@@ -41,6 +42,20 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
   const other = cart?.restaurant && cart.restaurant.id !== restaurant.id && cart.restaurant;
   const locked = disabled || adding;
 
+  const plate = useRef<HTMLImageElement>(null);
+  const added = useRef<string | null>(null); // takes off once the server has accepted it
+  useLayoutEffect(() => {
+    const dishId = added.current;
+    if (!dishId || !cart?.items.some((item) => item.dish_id === dishId)) return;
+    added.current = null;
+    if (plate.current) flyToTiffin(plate.current, dishId);
+  }, [cart]);
+
+  function add(dishId: string, work: (dishId: string) => Promise<void>) {
+    added.current = dishId;
+    void change(() => work(dishId));
+  }
+
   async function change(work: () => Promise<void>) {
     setAdding(true);
     await work();
@@ -53,6 +68,7 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
       <header>
         {photo && (
           <img
+            ref={plate}
             src={photo}
             width={320}
             height={320}
@@ -104,7 +120,7 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
                   disabled={locked}
                   aria-label={`Add ${dish.name} from ${restaurant.name}`}
                   onClick={() =>
-                    other ? setSwitchFor(dish) : void change(() => actions.add(dish.id))
+                    other ? setSwitchFor(dish) : add(dish.id, actions.add)
                   }
                 >
                   Add
@@ -126,7 +142,7 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
           <button
             className="add"
             disabled={locked}
-            onClick={() => void change(() => actions.replaceCart(switchFor.id))}
+            onClick={() => add(switchFor.id, actions.replaceCart)}
           >
             Replace
           </button>
