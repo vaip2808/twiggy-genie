@@ -111,6 +111,19 @@ def add_item(
     return _save(db, user, now)
 
 
+def same_kind_in_cart(db: Session, user_id, dish_id: str) -> list[tuple[str, str, int]]:
+    """(id, name, quantity) of this dish and its other sizes already in the cart."""
+    dish, cart = db.get(Dish, dish_id), db.get(Cart, user_id)
+    if dish is None or cart is None:
+        return []
+    kind = dish.name.split(" (")[0]  # "Masala Dosa (Large)" is a Masala Dosa
+    return [
+        (item.dish_id, item.dish.name, item.quantity)
+        for item in cart.items
+        if item.dish.name.split(" (")[0] == kind
+    ]
+
+
 def _get_item(db: Session, user: User, dish_id: str) -> CartItem:
     item = db.get(CartItem, (user.id, dish_id))
     if item is None:

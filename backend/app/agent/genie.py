@@ -29,7 +29,7 @@ from app.agent.trace import describe
 from app.errors import DomainError
 from app.mcp.server import INTERNAL_HOST
 from app.schemas import CartOut
-from app.services import catalog
+from app.services import cart, catalog
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +46,13 @@ EMPTY_CART = CartOut(restaurant=None, items=[], total=0, eta_minutes=None).model
 NOT_CONFIRMED = (
     "[not_confirmed] The order was not placed: the user hasn't clearly said yes to the "
     "latest preview in a new message. Show them the preview and ask for a yes."
+)
+ALREADY_IN_CART = (
+    "[already_in_cart] Nothing was added yet. The cart already has {items}. Count these: "
+    "'for two' or 'two of them' means two in total. If the cart needs a different total, "
+    "call update_cart_item with that total. If it is already right, change nothing and "
+    "call preview_order. Only if the user asked for more on top of these, call "
+    "add_to_cart again. Tell the user what was already there."
 )
 PLACE_ORDER = (
     "Place the order the user was just shown. Call it only when their latest message is "
@@ -77,6 +84,7 @@ class Genie:
         self.emit = emit
         self.mcp_app = mcp_app
         self.tool_calls = 0
+        self.counted: set[str] = set()  # dishes checked against the cart
         self.empty_search: dict | None = None  # the latest that found nothing
         self.cards: list[dict] = []  # restaurants to show with the reply
         self.usage = {"model": "", "input_tokens": 0, "output_tokens": 0}
@@ -248,6 +256,9 @@ class Genie:
             result, error = {}, "[tool_limit] Too many steps. Answer the user now."
         elif name == "place_order":
             result, error = await self._place_order(mcp)
+        elif name == "add_to_cart" and (note := await self._already_there(arguments)):
+            result, error = {}, note
+            await self._set_waiting(None)  # they want a change: preview it again
         else:
             result, error = await _call(mcp, name, arguments)
 
@@ -283,6 +294,24 @@ class Genie:
         elif name == "search_restaurants" and result["total"] == 0:
             self.empty_search = result
         return result
+
+    async def _already_there(self, arguments: dict) -> str:
+        """A note, once per message, if the dish was in the cart before Genie added it.
+        The user may have put it there with the buttons, which the chat doesn't show."""
+        dish_id = str(arguments.get("dish_id"))
+        if dish_id in self.counted:
+            return ""
+
+        def in_cart():
+            with Session(db.get_engine()) as session:
+                return cart.same_kind_in_cart(session, self.turn.user_id, dish_id)
+
+        there = [
+            d for d in await to_thread.run_sync(in_cart) if d[0] not in self.counted
+        ]
+        self.counted.add(dish_id)
+        items = ", ".join(f"{count} × {name} ({id_})" for id_, name, count in there)
+        return ALREADY_IN_CART.format(items=items) if there else ""
 
     async def _place_order(self, mcp: Client) -> tuple[dict, str]:
         turn = self.turn

@@ -5,6 +5,7 @@ _ERRORS = {
     "restaurant_closed": "The restaurant is closed",
     "out_of_city": "The restaurant doesn't deliver to your city",
     "different_restaurant": "Your cart has dishes from another restaurant",
+    "already_in_cart": "Some of this is already in your cart",
     "cart_empty": "Your cart is empty",
     "not_confirmed": "Waiting for your yes before ordering",
     "high_value_confirmation_required": "Needs a second yes",

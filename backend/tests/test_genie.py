@@ -16,7 +16,7 @@ from app.agent.offers import invented
 from app.agent.prompt import RULES
 from app.errors import Unavailable
 from app.models import Chat, Order
-from tests.test_catalog import RESTAURANTS
+from tests.test_catalog import DISHES, RESTAURANTS
 
 SIGNATURE = b"\x00\xffsigned"
 
@@ -579,6 +579,53 @@ def test_genie_is_told_about_dishes_added_with_the_buttons(chat, fake):
     httpx.post(url, headers=user.headers, json={"dish_id": "D0001"})
     user.say("order this", "ok")
     assert "Dishes in the cart now: 1" in fake.requests[-1].system
+
+
+def test_genie_counts_what_is_already_in_the_cart(chat, fake):
+    user = chat()
+    url = user.url.replace("/chat", "/cart/items")
+    httpx.post(url, headers=user.headers, json={"dish_id": "D0001"})
+    two = {"dish_id": "D0001", "quantity": 2}
+    events = user.say(
+        "dosa for two",
+        [("add_to_cart", two)],
+        lambda: [("update_cart_item", two)] if "1 × " in told(fake) else "not told",
+        PREVIEW,
+        "Order?",
+    )
+    first = only(events, "tool_end")[0]
+    assert (first["ok"], first["summary"]) == (
+        False,
+        "Some of this is already in your cart",
+    )
+    assert [i["quantity"] for i in only(events, "preview")[0]["items"]] == [2]
+
+
+def test_genie_can_still_add_more_on_top(chat, fake):
+    user = chat()
+    user.say("a dosa", ADD, PREVIEW, "Order?")
+    # Told once per message. Dishes it adds itself in that message aren't questioned.
+    events = user.say("one more, and another", ADD, ADD, ADD, "Added")
+    assert [e["ok"] for e in only(events, "tool_end")] == [False, True, True]
+    assert only(events, "cart")[-1]["items"][0]["quantity"] == 3
+
+
+def test_other_sizes_of_a_dish_count_but_other_dishes_dont(chat, fake):
+    menu = [d for d in DISHES if d["restaurant_id"] == "R001"]
+    kind = lambda d: d["name"].split(" (")[0]
+    first = next(d for d in menu if d["id"] == "D0001")
+    size = next(d for d in menu if kind(d) == kind(first) and d["id"] != "D0001")
+    other = next(d for d in menu if kind(d) != kind(first))
+    user = chat()
+    user.say("a dosa", ADD, "Added")
+    user.say("that", [("add_to_cart", {"dish_id": size["id"]})], "ok")
+    assert "[already_in_cart]" in told(fake) and "(D0001)" in told(fake)
+    user.say("that", [("add_to_cart", {"dish_id": other["id"]})], "ok")
+    assert "already_in_cart" not in told(fake)
+
+
+def told(fake):
+    return str(fake.results()[0])
 
 
 # --- failures and limits -----------------------------------------------------

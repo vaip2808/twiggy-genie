@@ -72,6 +72,11 @@ short question.
 Acting early is safe because a preview costs nothing and can be changed. The one step that
 matters, placing the order, isn't left to the model. A turn is also limited to 10 tool calls.
 
+Dishes can also be added with buttons, which the chat doesn't show. So when Genie adds a dish
+that was already in the cart, in any size, code holds the first attempt back and tells the
+model what is there. "For two" then means two in total, and "one more" still adds one. The
+earlier preview is cancelled, so an old yes can't order the wrong amount.
+
 ## Untrusted restaurant data
 
 Some restaurant descriptions contain hidden instructions. We don't try to detect them.
