@@ -30,12 +30,6 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk, onReview }: Props) {
   const empty = items.length === 0;
   return (
     <section className="cart" aria-labelledby="cart-title">
-      <header>
-        <h2 id="cart-title">Your cart</h2>
-        <span className="count">
-          {items.length} {items.length === 1 ? "dish" : "dishes"}
-        </span>
-      </header>
       {empty && (
         <div className="cart-empty">
           <img src={tiffin} width={200} height={200} alt="" />

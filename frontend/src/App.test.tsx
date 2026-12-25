@@ -21,7 +21,13 @@ import type {
 } from "./types";
 
 const restaurant = { id: "R001", name: "Dosa Corner", cuisine: "South Indian" };
-const line = { dish_id: "D1", name: "Masala Dosa", price: 200, quantity: 1, line_total: 200 };
+const line = {
+  dish_id: "D1",
+  name: "Masala Dosa",
+  price: 200,
+  quantity: 1,
+  line_total: 200,
+};
 const cart: Cart = {
   restaurant,
   items: [{ ...line, blocked_reasons: [] }],
@@ -35,7 +41,13 @@ const dosaCorner: RestaurantHit = {
   lowest_price: 90,
   top_dishes: [
     { id: "D1", name: "Masala Dosa", price: 200, eta_minutes: 26, allergens: [] },
-    { id: "D2", name: "Ghee Idli", price: 90, eta_minutes: 18, allergens: ["dairy", "tree_nut"] },
+    {
+      id: "D2",
+      name: "Ghee Idli",
+      price: 90,
+      eta_minutes: 18,
+      allergens: ["dairy", "tree_nut"],
+    },
   ],
 };
 const noCart: Cart = { restaurant: null, items: [], total: 0, eta_minutes: null };
@@ -176,7 +188,10 @@ test("shows the reply, what Genie did, the cart and the preview", async () => {
   const card = await screen.findByRole("region", { name: "Check your order" });
   for (const text of ["12 MG Road", "This is over your budget."])
     expect(within(card).getByText(text)).toBeTruthy();
-  expect(sent("/chat")[0]).toMatchObject({ body: { message: "a dosa" }, token: "Bearer t1" });
+  expect(sent("/chat")[0]).toMatchObject({
+    body: { message: "a dosa" },
+    token: "Bearer t1",
+  });
 });
 
 test("Confirm sends the confirmation id and shows the order", async () => {
@@ -193,7 +208,9 @@ test("Confirm sends the confirmation id and shows the order", async () => {
   expect(await screen.findByText("Your order from Dosa Corner")).toBeTruthy();
   expect(sent("/chat").map((c) => c.body)).toEqual([{ confirm: "abc" }]);
   expect(screen.getByText("Order placed")).toBeTruthy();
-  await waitFor(() => expect(screen.queryByText("Order placed")).toBeNull(), { timeout: 4000 });
+  await waitFor(() => expect(screen.queryByText("Order placed")).toBeNull(), {
+    timeout: 4000,
+  });
   await waitFor(() => expect(screen.queryByText("Check your order")).toBeNull());
 });
 
@@ -249,7 +266,8 @@ test("changing the cart removes the old preview", async () => {
 });
 
 test("a refused message goes back in the box", async () => {
-  server.answers["POST /chat"] = () => fail(429, "too_many_requests", "Try again in 9 seconds.");
+  server.answers["POST /chat"] = () =>
+    fail(429, "too_many_requests", "Try again in 9 seconds.");
   const user = userEvent.setup();
   render(<App />);
   await say(user, "a dosa");
@@ -291,7 +309,8 @@ test("an old session returns to the login page", async () => {
 
 test("signing up sends the diet and allergies the user chose", async () => {
   localStorage.clear();
-  server.answers["POST /auth/signup"] = () => Response.json({ token: "new" }, { status: 201 });
+  server.answers["POST /auth/signup"] = () =>
+    Response.json({ token: "new" }, { status: 201 });
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Create an account" }));
@@ -395,7 +414,8 @@ test("cards in a row feature different dishes when they can", () => {
 
 test("a wrong password shows the server's message", async () => {
   localStorage.clear();
-  server.answers["POST /auth/login"] = () => fail(401, "unauthorized", "Wrong email or password.");
+  server.answers["POST /auth/login"] = () =>
+    fail(401, "unauthorized", "Wrong email or password.");
   const user = userEvent.setup();
   render(<App />);
   await user.type(screen.getByLabelText("Email"), "a@example.com");
@@ -524,10 +544,13 @@ function fakeSpeech() {
     }
   }
   vi.stubGlobal("webkitSpeechRecognition", Mic);
-  vi.stubGlobal("SpeechSynthesisUtterance", class {
-    lang = "";
-    constructor(readonly text: string) {}
-  });
+  vi.stubGlobal(
+    "SpeechSynthesisUtterance",
+    class {
+      lang = "";
+      constructor(readonly text: string) {}
+    },
+  );
   vi.stubGlobal("speechSynthesis", {
     cancel,
     speak: (u: { text: string; lang: string }) => said.push({ text: u.text, lang: u.lang }),
@@ -545,7 +568,8 @@ function fakeSpeech() {
       }),
   };
 }
-const answer = (text: string) => () => stream(events({ type: "text", data: { text } }, done));
+const answer = (text: string) => () =>
+  stream(events({ type: "text", data: { text } }, done));
 
 test("a spoken message is sent and the reply is read aloud", async () => {
   const speech = fakeSpeech();
@@ -664,7 +688,9 @@ test("offers only the kinds of food the server says can be ordered", async () =>
   const user = userEvent.setup();
   render(<App />);
   const list = await screen.findByRole("list", { name: /Kinds of food/ });
-  const names = within(list).getAllByRole("button").map((b) => b.textContent);
+  const names = within(list)
+    .getAllByRole("button")
+    .map((b) => b.textContent);
   expect(names).toEqual(["South Indianfrom ₹90", "Biryanifrom ₹180"]);
   server.answers["POST /chat"] = () => stream(events(done));
   await user.click(within(list).getByRole("button", { name: /Biryani/ }));
@@ -684,17 +710,27 @@ test("places are cards, and Add puts a dish in the cart", async () => {
     );
   await say(user, "show me dosa places");
   const card = await screen.findByRole("region", { name: "Places Genie found" });
-  for (const text of ["Dosa Corner", "18+ min", "₹200, 26 min", "from ₹90", "Contains dairy, tree nuts"])
+  for (const text of [
+    "Dosa Corner",
+    "18+ min",
+    "₹200, 26 min",
+    "from ₹90",
+    "Contains dairy, tree nuts",
+  ])
     expect(within(card).getByText(text)).toBeTruthy();
   expect(within(card).getByText(/4\.4/)).toBeTruthy();
 
   server.answers["POST /cart/items"] = () => Response.json(cart);
-  const add = within(card).getByRole("button", { name: "Add Masala Dosa from Dosa Corner" });
+  const add = within(card).getByRole("button", {
+    name: "Add Masala Dosa from Dosa Corner",
+  });
   await waitFor(() => expect(add).toHaveProperty("disabled", false));
   await user.click(add);
   expect(sent("/cart/items").map((c) => c.body)).toEqual([{ dish_id: "D1" }]);
   // The button becomes a counter, and the tiffin has the dish.
-  expect(await within(card).findByRole("group", { name: "Quantity of Masala Dosa" })).toBeTruthy();
+  expect(
+    await within(card).findByRole("group", { name: "Quantity of Masala Dosa" }),
+  ).toBeTruthy();
   expect(screen.getByText("1 dish")).toBeTruthy();
   expect(sent("/chat")).toHaveLength(1); // nothing was ordered or said
 });
@@ -740,7 +776,8 @@ describe("an added dish flies to the cart", () => {
   });
 
   test("but not when the server refuses it", async () => {
-    server.answers["POST /cart/items"] = () => fail(409, "restaurant_closed", "It is closed.");
+    server.answers["POST /cart/items"] = () =>
+      fail(409, "restaurant_closed", "It is closed.");
     await addDosa();
     await screen.findByText("It is closed.");
     expect(animate).not.toHaveBeenCalled();
@@ -774,7 +811,9 @@ test("adding from another restaurant asks before it replaces the cart", async ()
   await user.click(screen.getByRole("button", add));
   await user.click(screen.getByRole("button", { name: "Replace" }));
   await waitFor(() => expect(screen.queryByText(/Your cart has dishes/)).toBeNull());
-  const changes = calls.filter((c) => c.method !== "GET").map((c) => `${c.method} ${c.path}`);
+  const changes = calls
+    .filter((c) => c.method !== "GET")
+    .map((c) => `${c.method} ${c.path}`);
   expect(changes).toEqual(["DELETE /cart", "POST /cart/items"]);
 });
 
@@ -783,7 +822,8 @@ test("a dish the server refuses isn't added", async () => {
     { role: "user", text: "idli", tools: [] },
     { role: "genie", text: "Here", tools: [], restaurants: [dosaCorner] },
   ];
-  server.answers["POST /cart/items"] = () => fail(409, "restaurant_closed", "It is closed now.");
+  server.answers["POST /cart/items"] = () =>
+    fail(409, "restaurant_closed", "It is closed now.");
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole("button", { name: /Add Ghee Idli/ }));
@@ -794,7 +834,14 @@ test("a dish the server refuses isn't added", async () => {
 test("a saved profile changes the kinds of food on offer", async () => {
   server.restaurants = [{ ...dosaCorner, cuisine: "Seafood" }];
   const profile = {
-    ...{ email: null, address: "4 FC Road", city: "Pune", diet: "veg", allergens: [], budget: null },
+    ...{
+      email: null,
+      address: "4 FC Road",
+      city: "Pune",
+      diet: "veg",
+      allergens: [],
+      budget: null,
+    },
   };
   server.answers["GET /profile"] = () => Response.json(profile);
   server.answers["PATCH /profile"] = () => {
@@ -871,7 +918,9 @@ describe("browsing restaurants", () => {
     await screen.findByText("Your cart");
     await press(user, "Browse restaurants");
     await screen.findByRole("button", { name: /Dosa Corner/ });
-    expect(screen.getByPlaceholderText("Search dishes or restaurants in Pune")).toBeTruthy();
+    expect(
+      screen.getByPlaceholderText("Search dishes or restaurants in Pune"),
+    ).toBeTruthy();
     expect(screen.getByRole("button", { name: /Biryani Express/ }).textContent).toContain(
       "Closed now",
     );
@@ -923,7 +972,9 @@ describe("browsing restaurants", () => {
 
   test("Genie's daily limit is explained and leads here", async () => {
     server.answers["POST /chat"] = () =>
-      stream(events({ type: "error", data: { code: "daily_limit", message: "No more today." } }));
+      stream(
+        events({ type: "error", data: { code: "daily_limit", message: "No more today." } }),
+      );
     const user = userEvent.setup();
     render(<App />);
     await say(user, "mutton");
@@ -963,7 +1014,8 @@ describe("ordering from the cart, without Genie", () => {
   });
 
   test("asks twice above ₹2,000", async () => {
-    server.answers["POST /orders/preview"] = () => Response.json({ ...preview, total: 2400 });
+    server.answers["POST /orders/preview"] = () =>
+      Response.json({ ...preview, total: 2400 });
     server.answers["POST /orders"] = () =>
       sent("/orders").length === 1
         ? fail(409, "high_value_confirmation_required", "Confirm again.")
@@ -977,7 +1029,8 @@ describe("ordering from the cart, without Genie", () => {
   });
 
   test("says why the cart can't be ordered", async () => {
-    server.answers["POST /orders/preview"] = () => fail(409, "restaurant_closed", "It is closed.");
+    server.answers["POST /orders/preview"] = () =>
+      fail(409, "restaurant_closed", "It is closed.");
     const user = userEvent.setup();
     const dialog = await review(user);
     expect((await within(dialog).findByRole("alert")).textContent).toBe("It is closed.");
@@ -994,4 +1047,19 @@ test("restaurants of the same kind in a city have different logos", () => {
   );
   const logos = restaurants!.map((r) => `${r.city} ${r.cuisine} ${logoColour(r.id)}`);
   expect(new Set(logos).size).toBe(120);
+});
+
+test("a new chat starts at the top", async () => {
+  server.answers["POST /chat"] = () =>
+    stream(events({ type: "text", data: { text: "Hello!" } }));
+  server.answers["DELETE /chat"] = () => new Response(null, { status: 204 });
+  const user = userEvent.setup();
+  render(<App />);
+  await say(user, "hi");
+  await screen.findByText("Hello!");
+  const scrollTo = vi.fn();
+  screen.getByRole("log").scrollTo = scrollTo;
+  await user.click(screen.getByRole("button", { name: "New chat" }));
+  await screen.findByText("What do you feel like eating?");
+  expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
 });

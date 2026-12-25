@@ -50,7 +50,8 @@ export function Home({ api, onSignedOut }: Props) {
   const status =
     !online || failed ? "offline" : state.busy ? "busy" : resting ? "resting" : "ready";
   // The chat, where problems are written, is hidden while browsing.
-  const problem = view === "browse" && state.entries.length > read && last?.kind === "notice";
+  const problem =
+    view === "browse" && state.entries.length > read && last?.kind === "notice";
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const summary = count
     ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total)}`
@@ -65,19 +66,14 @@ export function Home({ api, onSignedOut }: Props) {
     if (next === "browse") setBrowsed(true);
   }
 
+  const dishes = cart?.items.length ?? 0;
   return (
     <div className="home">
       <header className="top">
         <h1 className="brand">
           <Logo />
         </h1>
-        <p className={`genie-status genie-${status}`}>{GENIE_STATUS[status]}</p>
         <nav>
-          {state.entries.length > 0 && (
-            <button onClick={actions.clearChat} disabled={state.busy}>
-              New chat
-            </button>
-          )}
           <button onClick={() => setShowProfile(true)}>
             <Icon name="person" size={22} /> Profile
           </button>
@@ -90,26 +86,45 @@ export function Home({ api, onSignedOut }: Props) {
         onClick={() => setShowCart(!showCart)}
       >
         <span>{summary}</span>
-        <span>{showCart ? (view === "chat" ? "Back to chat" : "Back to browsing") : "View"}</span>
+        <span>
+          {showCart ? (view === "chat" ? "Back to chat" : "Back to browsing") : "View"}
+        </span>
       </button>
       <div className={showCart ? "columns columns-cart" : "columns"}>
         <div className="workspace">
-          <nav className="views" aria-label="Ways to order">
-            <button
-              aria-current={view === "chat" ? "page" : undefined}
-              onClick={() => show("chat")}
-            >
-              <Icon name="send" size={20} /> Genie chat
-            </button>
-            <button
-              aria-current={view === "browse" ? "page" : undefined}
-              onClick={() => show("browse")}
-            >
-              <Icon name="store" size={20} /> Browse restaurants
-            </button>
-          </nav>
+          <header className="box-top">
+            <nav className="views" aria-label="Ways to order">
+              <button
+                aria-current={view === "chat" ? "page" : undefined}
+                onClick={() => show("chat")}
+              >
+                <Icon name="send" size={20} /> Genie chat
+              </button>
+              <button
+                aria-current={view === "browse" ? "page" : undefined}
+                onClick={() => show("browse")}
+              >
+                <Icon name="store" size={20} /> Browse restaurants
+              </button>
+            </nav>
+            {state.entries.length > 0 && (
+              <button
+                className="new-chat"
+                onClick={actions.clearChat}
+                disabled={state.busy}
+              >
+                <Icon name="add" size={20} /> New chat
+              </button>
+            )}
+            <p className={`genie-status genie-${status}`}>{GENIE_STATUS[status]}</p>
+          </header>
           <div className="view" hidden={view !== "chat"}>
-            <Chat state={state} actions={actions} ask={ask} onBrowse={() => show("browse")} />
+            <Chat
+              state={state}
+              actions={actions}
+              ask={ask}
+              onBrowse={() => show("browse")}
+            />
           </div>
           {browsed && (
             <div className="view" hidden={view !== "browse"}>
@@ -132,25 +147,33 @@ export function Home({ api, onSignedOut }: Props) {
           )}
         </div>
         <aside id="cart" aria-label="Cart and order">
-          {order && (
-            <OrderCard order={order} onCancel={() => actions.cancelOrder(order.id)} />
-          )}
-          <Tiffin
-            cart={cart}
-            disabled={state.busy}
-            onQuantity={actions.setQuantity}
-            onAsk={(text) => {
-              setAsk({ text });
-              show("chat");
-            }}
-            onReview={() => {
-              actions.reviewed();
-              setReviewing(true);
-            }}
-          />
-          <p className="promise">
-            <Icon name="shield" size={20} /> Nothing is ordered until you say yes.
-          </p>
+          <header className="box-top">
+            <h2 id="cart-title">Your cart</h2>
+            <span className="count">
+              {dishes} {dishes === 1 ? "dish" : "dishes"}
+            </span>
+          </header>
+          <div className="cart-body">
+            {order && (
+              <OrderCard order={order} onCancel={() => actions.cancelOrder(order.id)} />
+            )}
+            <Tiffin
+              cart={cart}
+              disabled={state.busy}
+              onQuantity={actions.setQuantity}
+              onAsk={(text) => {
+                setAsk({ text });
+                show("chat");
+              }}
+              onReview={() => {
+                actions.reviewed();
+                setReviewing(true);
+              }}
+            />
+            <p className="promise">
+              <Icon name="shield" size={20} /> Nothing is ordered until you say yes.
+            </p>
+          </div>
         </aside>
       </div>
       {/* The chat and the order card say this too. */}

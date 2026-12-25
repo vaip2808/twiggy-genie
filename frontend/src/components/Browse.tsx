@@ -63,42 +63,44 @@ export function Browse({ api, ...ordering }: Props) {
         />
       ) : (
         <>
-          <label className="browse-search">
-            <Icon name="search" />
-            <span className="visually-hidden">Search dishes or restaurants</span>
-            <input
-              type="search"
-              maxLength={100}
-              placeholder={`Search dishes or restaurants${city ? ` in ${city}` : ""}`}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-            />
-          </label>
-          {!text.trim() && banners.length > 0 && (
-            <ul className="banners">
-              {banners.map((banner) => (
-                <li key={banner.cuisine}>
-                  <button onClick={() => setCuisine(banner.cuisine)}>
-                    <img src={dishPhoto(banner.dish)} width={480} height={480} alt="" />
-                    <span>{banner.title}</span>
+          <div className="browse-top">
+            <label className="browse-search">
+              <Icon name="search" />
+              <span className="visually-hidden">Search dishes or restaurants</span>
+              <input
+                type="search"
+                maxLength={100}
+                placeholder={`Search dishes or restaurants${city ? ` in ${city}` : ""}`}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+              />
+            </label>
+            {!text.trim() && banners.length > 0 && (
+              <ul className="banners">
+                {banners.map((banner) => (
+                  <li key={banner.cuisine}>
+                    <button onClick={() => setCuisine(banner.cuisine)}>
+                      <img src={dishPhoto(banner.dish)} width={480} height={480} alt="" />
+                      <span>{banner.title}</span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {cuisines.length > 0 && (
+              <div className="kinds" role="group" aria-label="Kind of food">
+                {[null, ...cuisines].map((kind) => (
+                  <button
+                    key={kind ?? "All"}
+                    aria-pressed={cuisine === kind}
+                    onClick={() => setCuisine(kind)}
+                  >
+                    {kind ?? "All"}
                   </button>
-                </li>
-              ))}
-            </ul>
-          )}
-          {cuisines.length > 0 && (
-            <div className="kinds" role="group" aria-label="Kind of food">
-              {[null, ...cuisines].map((kind) => (
-                <button
-                  key={kind ?? "All"}
-                  aria-pressed={cuisine === kind}
-                  onClick={() => setCuisine(kind)}
-                >
-                  {kind ?? "All"}
-                </button>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+          </div>
           {error && (
             <div className="notice" role="alert">
               <p>{error}</p>

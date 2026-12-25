@@ -60,6 +60,11 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
       log.current?.scrollTo?.({ top: log.current.scrollHeight });
   }, [entries, preview, busy, welcome]);
 
+  // A cleared chat starts at the top again.
+  useEffect(() => {
+    if (welcome) log.current?.scrollTo?.({ top: 0 });
+  }, [welcome]);
+
   // Stay at the newest message when a phone keyboard opens or the cart view closes.
   useEffect(() => {
     const element = log.current;
