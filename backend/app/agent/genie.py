@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 from starlette.types import ASGIApp
 
 from app import db
-from app.agent import llm, offers, store
+from app.agent import llm, offers, private, store
+from app.agent.prompt import RULES
 from app.agent.store import Turn
 from app.agent.trace import describe
 from app.errors import DomainError
@@ -125,11 +126,10 @@ class Genie:
         while True:
             out_of_calls = self.tool_calls >= MAX_TOOL_CALLS
             reply = await self._ask_model(history, [] if out_of_calls else tools)
-            if self._must_check():  # nothing was shown yet
-                if not reply.calls:
-                    reply = await self._only_real_offers(history, reply, tools)
-                if _has_words(reply.text):
-                    self.emit("text", {"text": reply.text})
+            if self._must_check() and not reply.calls:
+                reply = await self._only_real_offers(history, reply, tools)
+            if _has_words(reply.text):
+                self.emit("text", {"text": reply.text})
             if not reply.calls or out_of_calls:
                 if not _has_words(reply.text):
                     sorry = "Sorry, I couldn't work that out. Could you rephrase it?"
@@ -181,21 +181,22 @@ class Genie:
         return reply
 
     async def _ask_model(self, history, tools, note="") -> llm.Reply:
+        """The model's next message, without any private notes in it."""
+        reply = await self._ask_once(history, tools, note)
+        if not reply.calls and private.leaks(reply.text, RULES):
+            reply = await self._ask_once(history, tools, note + private.NOTE)
+        if private.leaks(reply.text, RULES):
+            parts = [p for p in reply.content.parts if p.function_call]
+            parts = parts or [types.Part(text=private.SORRY)]
+            reply.content = types.Content(role="model", parts=parts)
+        return reply
+
+    async def _ask_once(self, history, tools, note) -> llm.Reply:
         system = self.turn.system + note
         request = llm.Request(system=system, history=history, tools=tools)
-        unsent = ""  # held back until there is a word: models sometimes write just "_"
-        shown = False
         async for item in llm.get_llm().stream(request):
             if isinstance(item, str):
-                unsent += item
-                if not shown:
-                    unsent = _without_label(unsent)
-                    may_be_label = LABEL.startswith(unsent.lstrip().lower())
-                    shown = _has_words(unsent) and not may_be_label
-                if shown and not self._must_check():
-                    self.emit("text", {"text": unsent})
-                    unsent = ""
-                continue
+                continue  # shown only once the whole reply has been checked
             self.usage["model"] = item.model
             self.usage["input_tokens"] += item.input_tokens
             self.usage["output_tokens"] += item.output_tokens

@@ -5,7 +5,7 @@ from app.config import get_settings
 from app.domain import HIGH_VALUE_LIMIT
 from app.models import User
 
-_RULES = f"""\
+RULES = f"""\
 You are Genie, the food-ordering assistant of Twiggy, a delivery app in India.
 
 How to help
@@ -60,7 +60,7 @@ def system_prompt(user: User, now: datetime) -> str:
     local = now.astimezone(ZoneInfo(get_settings().app_timezone))
     budget = f"₹{user.budget} per order" if user.budget else "not set"
     return (
-        f"{_RULES}\n\nThis user\n"
+        f"{RULES}\n\nThis user\n"
         f"- City: {user.city}\n"
         f"- Diet: {user.diet}\n"
         f"- Allergies: {', '.join(user.allergens) or 'none'}\n"

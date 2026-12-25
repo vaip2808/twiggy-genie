@@ -15,7 +15,7 @@ _SUGGESTS = re.compile(
     r"\?|\b(try|instead|suggest|recommend|how about)\b", re.IGNORECASE
 )
 # Too general to be a claim that something is sold.
-_GENERAL = {"veg", "indian", "north", "south", "street", "food"}
+_GENERAL = {"veg", "indian", "food"}
 
 
 def _words(text: str) -> set[str]:
