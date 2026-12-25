@@ -20,7 +20,7 @@ flowchart LR
 | `backend/app/services` | Every rule: diet, allergens, opening hours, carts, confirmations, orders, limits |
 | `backend/app/api` | Thin REST routes |
 | `backend/app/mcp` | Thin MCP tools |
-| `backend/app/agent` | Genie: prompt, model client, tool loop, consent check |
+| `backend/app/agent` | Genie: prompt, model client, tool loop, checks on consent and replies |
 | `backend/evals` | Runs and scores the sample intents |
 | `frontend/src` | Chat, cart, preview and order tracking |
 
@@ -75,6 +75,13 @@ Some restaurant descriptions contain hidden instructions. We don't try to detect
 Descriptions are stored, but no API or MCP response has a field for them, so they never
 reach a model. The delivery address comes only from the profile, and no tool can change it.
 
+## Private notes
+
+Told to write only for the user, Gemini still sometimes shows its reasoning, or quotes its
+instructions. `agent/private.py` checks each whole reply before it is shown: ten words in a row
+from the rules, or talk about "the user", means private notes. They hold no secrets, because
+the model never gets any, but they confuse people. The check only knows English notes.
+
 ## Data and accounts
 
 - Every cart, order, confirmation and chat belongs to one user, who is always taken from the
@@ -111,9 +118,13 @@ invented dishes in five conversations instead of three.
 **Why:** the search returned nothing, so Genie had nothing real to offer.
 
 **Second fix, in code:** when nothing matches, search returns up to three similar dishes that
-are safe and can be ordered now. In the final run it invented none for these requests, and
-offered Schezwan Fried Rice instead. The [README](README.md#evals) lists every failure,
-including one that is still open.
+are safe and can be ordered now. In the next full run it invented none for these requests,
+and offered Schezwan Fried Rice instead.
+
+**Third fix, in code:** it still made up food in other chats, such as "a veg biryani" where
+nobody sells biryani. So `agent/offers.py` compares each suggestion made after an empty
+search, or without one, with what the tools returned. The [README](README.md#evals) lists
+every failure, including one that is still open.
 
 ## Deployment
 
