@@ -41,6 +41,7 @@ def signup(db: Session, data: SignupIn, now: datetime) -> str:
     user = User(
         email=data.email.lower(),
         password_hash=_hasher.hash(data.password),
+        name=data.name,
         address=data.address,
         city=data.city,
         lat=lat,

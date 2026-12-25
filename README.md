@@ -111,7 +111,7 @@ Everything except signup, login and the test token needs `Authorization: Bearer 
 | Endpoint | Purpose |
 |---|---|
 | `POST /api/auth/signup`, `/login`, `/logout` | Accounts and tokens |
-| `GET`, `PATCH /api/profile` | Address, diet, allergens, budget |
+| `GET`, `PATCH /api/profile` | Name, address, diet, allergens, budget |
 | `POST /api/eval/token` | Fresh test user |
 | `GET /api/restaurants` | Search by `text` (dish, restaurant or cuisine), `cuisine`, `dish`, `restaurant`, `veg`, `max_price`, `min_spice`, `min_rating`, `max_eta` |
 | `GET /api/restaurants/{id}/menu` | Menu, with each dish marked allowed or blocked |

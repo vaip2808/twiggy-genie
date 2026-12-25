@@ -1,3 +1,4 @@
+import unicodedata
 import uuid
 from datetime import datetime
 from typing import Annotated, Literal
@@ -36,6 +37,17 @@ def _no_nul(value: str) -> str:
     return value
 
 
+def _one_line(value: str) -> str:
+    if any(unicodedata.category(c) == "Cc" for c in value):
+        raise ValueError("must not contain control characters")
+    return value
+
+
+Name = Annotated[
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=60),
+    AfterValidator(_one_line),
+]
 City = Annotated[Literal[tuple(CITY_CENTRES)], BeforeValidator(_canonical_city)]
 Address = Annotated[
     str,
@@ -72,6 +84,7 @@ class _Coordinates(_Input):
 class SignupIn(_Coordinates):
     email: EmailStr
     password: str = Field(min_length=8, max_length=128)
+    name: Name | None = None
     city: City
     diet: Diet  # required: guessing a diet would be unsafe
     address: Address | None = None
@@ -85,8 +98,10 @@ class LoginIn(_Input):
 
 
 class ProfilePatch(_Coordinates):
-    """Only the fields sent are changed. address and budget may be cleared with null."""
+    """Only the fields sent are changed. name, address and budget may be
+    cleared with null."""
 
+    name: Name | None = None
     address: Address | None = None
     city: City | None = None
     diet: Diet | None = None
@@ -116,6 +131,7 @@ class ProfileOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     email: str | None
+    name: str | None
     address: str | None
     city: str
     lat: float

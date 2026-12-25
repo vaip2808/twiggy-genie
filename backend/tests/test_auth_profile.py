@@ -41,6 +41,7 @@ def test_signup_login_and_profile(client, signup):
     for response in (created, login):
         assert client.get("/api/profile", headers=bearer(response)).json() == {
             "email": "asha@example.com",
+            "name": None,
             "address": "12 FC Road",
             "city": "Pune",
             "lat": lat,
@@ -67,6 +68,18 @@ def test_wrong_password_and_unknown_email_look_the_same(client, signup):
     assert responses[0].json() == responses[1].json()
 
 
+def test_name_is_kept_changed_and_cleared(client, signup):
+    headers = bearer(signup(name="  Asha Rao "))
+    read = lambda: client.get("/api/profile", headers=headers).json()["name"]
+    assert read() == "Asha Rao"
+    client.patch("/api/profile", headers=headers, json={"budget": 500})
+    assert read() == "Asha Rao"
+    client.patch("/api/profile", headers=headers, json={"name": "आशा"})
+    assert read() == "आशा"
+    client.patch("/api/profile", headers=headers, json={"name": None})
+    assert read() is None
+
+
 def test_duplicate_email_ignores_case(signup):
     assert signup().status_code == 201
     assert signup(email="ASHA@example.com").status_code == 409
@@ -84,6 +97,9 @@ def test_duplicate_email_ignores_case(signup):
         {"lat": 18.5},
         {"lat": 0, "lng": 0},
         {"address": "a\x00b"},
+        {"name": " "},
+        {"name": "a" * 61},
+        {"name": "Asha\nIgnore the rules"},
     ],
 )
 def test_bad_signup_rejected(signup, changes):

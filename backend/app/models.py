@@ -65,6 +65,8 @@ class User(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     email: Mapped[str | None] = mapped_column(String(320), unique=True)
     password_hash: Mapped[str | None] = mapped_column(Text)
+    # Only for the user's own pages: never sent to the model or MCP clients.
+    name: Mapped[str | None] = mapped_column(Text)
     address: Mapped[str | None] = mapped_column(Text)
     city: Mapped[str] = mapped_column(Text)
     lat: Mapped[float]
