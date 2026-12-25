@@ -5,7 +5,6 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { CuisinePicture } from "./components/Pictures";
-import dishes from "../../data/dishes.json";
 import { dishPhoto, featured } from "./dishes";
 import { FOOD } from "./food";
 import type {
@@ -344,7 +343,14 @@ test.each([
 });
 
 test("every kind of dish in the dataset has its own photo", () => {
-  const photos = [...new Set(dishes.map((dish) => dish.name))].map(dishPhoto);
+  // Not an import: the container type-checks this file without the data folder.
+  const [dishes] = Object.values(
+    import.meta.glob<{ name: string }[]>("../../data/dishes.json", {
+      eager: true,
+      import: "default",
+    }),
+  );
+  const photos = [...new Set(dishes!.map((dish) => dish.name))].map(dishPhoto);
   expect(photos).not.toContain(undefined);
   expect(new Set(photos).size).toBe(46);
 });
