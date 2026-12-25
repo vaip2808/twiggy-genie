@@ -4,9 +4,10 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { App } from "./App";
+import { CuisinePicture } from "./components/Pictures";
 import type { Cart, ChatEvent, ChatHistory, Order, OrderStatus, Preview } from "./types";
 
-const restaurant = { id: "R001", name: "Dosa Corner" };
+const restaurant = { id: "R001", name: "Dosa Corner", cuisine: "South Indian" };
 const line = { dish_id: "D1", name: "Masala Dosa", price: 200, quantity: 1, line_total: 200 };
 const cart: Cart = {
   restaurant,
@@ -147,6 +148,8 @@ test("Confirm sends the confirmation id and shows the order", async () => {
   await user.click(await screen.findByRole("button", { name: "Confirm order" }));
   expect(await screen.findByText("Your order from Dosa Corner")).toBeTruthy();
   expect(sent("/chat").map((c) => c.body)).toEqual([{ confirm: "abc" }]);
+  expect(screen.getByText("Order placed")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByText("Order placed")).toBeNull(), { timeout: 4000 });
   await waitFor(() => expect(screen.queryByText("Check your order")).toBeNull());
 });
 
@@ -319,6 +322,9 @@ test("order updates are pushed into the chat, each one once", async () => {
   server.answers["GET /orders/o1/events"] = line.response;
   render(<App />);
   await screen.findByText("Your order from Dosa Corner");
+  expect(screen.queryByText("Order placed")).toBeNull(); // it was placed before
+  const scooter = document.querySelector<HTMLElement>(".road span")!;
+  expect(scooter.style.left).toBe("10%");
   line.push(at("PLACED"));
   line.push(at("PLACED", "ACCEPTED"));
   expect(await screen.findByText("Dosa Corner accepted your order.")).toBeTruthy();
@@ -327,6 +333,7 @@ test("order updates are pushed into the chat, each one once", async () => {
   await screen.findByText("Your food is on its way.");
   line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"));
   await screen.findByText(/has been delivered/);
+  expect(scooter.style.left).toBe("90%");
   expect(updates()).toHaveLength(4);
 });
 
@@ -518,9 +525,20 @@ test("dishes fill the tiers", async () => {
   server.cart = cart;
   render(<App />);
   expect(await screen.findByText("1 dish")).toBeTruthy();
+  expect(document.querySelectorAll("#cart .cuisine")).toHaveLength(1);
   expect(screen.getByText("Masala Dosa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Main dish/ })).toBeNull();
   expect(screen.getByRole("button", { name: /Tier 2/ })).toBeTruthy();
+});
+
+test("every kind of food in the dataset has a drawing, and others have none", () => {
+  const cuisines = [
+    ...["South Indian", "North Indian", "Chinese", "Street Food"],
+    ...["Healthy", "Seafood", "Biryani", "Desserts"],
+  ];
+  const drawn = (c: string) => render(<CuisinePicture cuisine={c} />).container.innerHTML;
+  expect(new Set(cuisines.map(drawn).filter(Boolean)).size).toBe(8);
+  expect(drawn("constructor")).toBe("");
 });
 
 test("the status shows when Genie can't be reached", async () => {

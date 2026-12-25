@@ -1,5 +1,6 @@
 import { rupees } from "../format";
 import type { Order, OrderStatus } from "../types";
+import { Scooter } from "./Pictures";
 
 export const STATUS_TEXT: Record<OrderStatus, string> = {
   PLACED: "Placed",
@@ -25,6 +26,14 @@ export function OrderCard({ order, onCancel }: { order: Order; onCancel: () => v
       <p role="status" className="order-status">
         {STATUS_TEXT[order.status]}
       </p>
+      {reached >= 0 && (
+        <div className="road" data-status={order.status}>
+          {/* Above the middle of the stage the order has reached */}
+          <span style={{ left: `${((reached + 0.5) / STAGES.length) * 100}%` }}>
+            <Scooter />
+          </span>
+        </div>
+      )}
       {reached >= 0 && (
         <ol aria-label="Order progress">
           {STAGES.map((stage, i) => (

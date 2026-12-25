@@ -28,6 +28,7 @@ export interface Profile extends Preferences {
 export interface Restaurant {
   id: string;
   name: string;
+  cuisine?: string;
 }
 
 export interface LineItem {

@@ -49,13 +49,12 @@ export function AuthPage({ notice, onSignIn }: Props) {
             until you say yes.
           </p>
         </div>
-        <img
-          className="auth-photo"
-          src={dosa}
-          width={718}
-          height={220}
-          alt="A crisp dosa with bowls of sambar and coconut chutney"
-        />
+        <div className="auth-photo">
+          <img src={dosa} alt="A crisp dosa with bowls of sambar and coconut chutney" />
+          <span className="steam" />
+          <span className="steam" />
+          <span className="steam" />
+        </div>
       </section>
       <form className="auth-form" onSubmit={submit}>
         <header>

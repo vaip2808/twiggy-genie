@@ -2,6 +2,7 @@ import tiffin from "../assets/tiffin.webp";
 import { rupees } from "../format";
 import type { Cart } from "../types";
 import { Icon } from "./Icon";
+import { CuisinePicture } from "./Pictures";
 
 const MAX_QUANTITY = 50;
 /** What an empty tier suggests, and what it asks Genie for. */
@@ -40,7 +41,10 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
         </div>
       )}
       <div className="tiers">
-        <h3>{empty ? "Tiffin tiers" : `From ${cart.restaurant?.name}`}</h3>
+        <h3>
+          <CuisinePicture cuisine={cart.restaurant?.cuisine} />
+          {empty ? "Tiffin tiers" : `From ${cart.restaurant?.name}`}
+        </h3>
         <ul>
           {items.map((item) => (
             <li key={item.dish_id} className="tier tier-full">
@@ -58,7 +62,9 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
                 >
                   −
                 </button>
-                <output>{item.quantity}</output>
+                <output>
+                  <span key={item.quantity}>{item.quantity}</span>
+                </output>
                 <button
                   disabled={disabled || item.quantity >= MAX_QUANTITY}
                   aria-label="One more"

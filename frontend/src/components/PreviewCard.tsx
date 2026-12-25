@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 
 import { rupees } from "../format";
 import type { Preview } from "../types";
+import { CuisinePicture } from "./Pictures";
 
 interface Props {
   preview: Preview;
@@ -16,6 +17,7 @@ export function PreviewCard({ preview, askedAgain, onConfirm, onCancel }: Props)
 
   return (
     <section className="preview" aria-labelledby="preview-title">
+      <CuisinePicture cuisine={preview.restaurant.cuisine} />
       <h2 id="preview-title">
         {askedAgain ? `Confirm ${total} once more` : "Check your order"}
       </h2>

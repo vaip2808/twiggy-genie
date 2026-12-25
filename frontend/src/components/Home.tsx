@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import type { Api } from "../api";
 import { rupees } from "../format";
-import { useSession } from "../session";
+import { type State, useSession } from "../session";
 import { Chat } from "./Chat";
 import { Icon, Logo } from "./Icon";
 import { OrderCard, STATUS_TEXT } from "./OrderCard";
+import { ClosingTiffin } from "./Pictures";
 import { ProfileDialog } from "./ProfileDialog";
 import { Tiffin } from "./Tiffin";
 
@@ -28,6 +29,7 @@ export function Home({ api, onSignedOut }: Props) {
   // A new object every time, so the same request can be asked for twice.
   const [ask, setAsk] = useState<{ text: string } | null>(null);
   const online = useOnline();
+  const justPlaced = useJustPlaced(state);
 
   const { cart, order } = state;
   const failed = !state.loaded && state.entries.length > 0;
@@ -86,6 +88,13 @@ export function Home({ api, onSignedOut }: Props) {
           </p>
         </aside>
       </div>
+      {/* The chat and the order card say this too. */}
+      {justPlaced && (
+        <div className="placed" aria-hidden="true">
+          <ClosingTiffin />
+          <p>Order placed</p>
+        </div>
+      )}
       {showProfile && (
         <ProfileDialog
           api={api}
@@ -96,6 +105,27 @@ export function Home({ api, onSignedOut }: Props) {
       )}
     </div>
   );
+}
+
+const PLACED_FOR = 2600; // milliseconds
+
+/** True for a moment after an order is placed, but not when the page finds an old one. */
+function useJustPlaced({ loaded, order }: State): boolean {
+  const known = useRef<string | null | undefined>(undefined);
+  const [shown, setShown] = useState<string | null>(null);
+  const id = order?.id ?? null;
+  const isNew = order?.status === "PLACED";
+  useEffect(() => {
+    if (!loaded) return;
+    if (known.current !== undefined && known.current !== id && isNew) setShown(id);
+    known.current = id;
+  }, [loaded, id, isNew]);
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown(null), PLACED_FOR);
+    return () => clearTimeout(timer);
+  }, [shown]);
+  return shown !== null;
 }
 
 function useOnline(): boolean {
