@@ -41,6 +41,23 @@ export interface RestaurantHit extends Restaurant {
   top_dishes: DishHit[];
 }
 
+/** A restaurant in the list to browse, open or closed. */
+export interface Place extends RestaurantHit {
+  city: string;
+  open_hours: string;
+  is_open_now: boolean;
+  /** How many of its dishes fit the user. */
+  matching_dishes: number;
+}
+
+export interface MenuDish extends DishHit {
+  veg_type: "veg" | "egg" | "nonveg";
+  spice_level: number;
+  allowed: boolean;
+  /** Like "diet:veg" or "allergen:soy". */
+  blocked_reasons: string[];
+}
+
 export interface DishHit {
   id: string;
   name: string;

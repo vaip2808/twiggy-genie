@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { CuisinePicture } from "./components/Pictures";
 import { dishPhoto, featured } from "./dishes";
+import { logoColour } from "./components/RestaurantLogo";
 import { FOOD } from "./food";
 import type {
   Cart,
@@ -13,6 +14,8 @@ import type {
   ChatHistory,
   Order,
   OrderStatus,
+  MenuDish,
+  Place,
   Preview,
   RestaurantHit,
 } from "./types";
@@ -58,6 +61,23 @@ const order: Order = {
   can_cancel: true,
   events: [{ status: "PLACED", at: "2026-01-15T14:30:00Z" }],
 };
+
+const place = (changes: Partial<Place>): Place => ({
+  ...dosaCorner,
+  city: "Pune",
+  open_hours: "10:00-23:00",
+  is_open_now: true,
+  matching_dishes: 2,
+  ...changes,
+});
+const menuDish = (changes: Partial<MenuDish>): MenuDish => ({
+  ...dosaCorner.top_dishes[0]!,
+  veg_type: "veg",
+  spice_level: 1,
+  allowed: true,
+  blocked_reasons: [],
+  ...changes,
+});
 
 type Call = { method: string; path: string; body: any; token: string | null };
 let calls: Call[];
@@ -814,4 +834,164 @@ test("Forgot password says honestly that it isn't available", async () => {
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Forgot password?" }));
   expect(screen.getByRole("status").textContent).toContain("isn’t available yet");
+});
+
+describe("browsing restaurants", () => {
+  const ALL = "GET /restaurants?limit=100&include_closed=true";
+  const press = (user: ReturnType<typeof userEvent.setup>, name: string | RegExp) =>
+    user.click(screen.getByRole("button", { name }));
+
+  beforeEach(() => {
+    const noodles = place({
+      id: "R2",
+      name: "Biryani Express",
+      cuisine: "Chinese",
+      is_open_now: false,
+    });
+    server.answers[ALL] = () => Response.json({ restaurants: [place({}), noodles] });
+    server.answers[`${ALL}&text=idli`] = () => Response.json({ restaurants: [place({})] });
+    server.answers["GET /restaurants/R001/menu"] = () =>
+      Response.json({
+        dishes: [
+          menuDish({}),
+          menuDish({ id: "D3", name: "Masala Dosa (Large)", price: 260 }),
+          menuDish({
+            id: "D4",
+            name: "Chettinad Chicken",
+            allowed: false,
+            blocked_reasons: ["diet:veg", "allergen:tree_nut"],
+          }),
+        ],
+      });
+  });
+
+  test("lists them, filters by kind of food and searches", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("Your cart");
+    await press(user, "Browse restaurants");
+    await screen.findByRole("button", { name: /Dosa Corner/ });
+    expect(screen.getByPlaceholderText("Search dishes or restaurants in Pune")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Biryani Express/ }).textContent).toContain(
+      "Closed now",
+    );
+    expect(screen.queryByRole("button", { name: "Seafood" })).toBeNull(); // none here
+    await press(user, "Chinese");
+    expect(screen.queryByRole("button", { name: /Dosa Corner/ })).toBeNull();
+    await user.type(screen.getByRole("searchbox"), "idli");
+    await screen.findByText("Nothing matches"); // no Chinese place has idli
+    await press(user, "All");
+    await screen.findByRole("button", { name: /Dosa Corner/ });
+    expect(calls.filter((c) => c.path.includes("text=")).map((c) => c.path)).toEqual([
+      "/restaurants?limit=100&include_closed=true&text=idli",
+    ]);
+  });
+
+  test("a menu offers what is allowed and explains the rest", async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("Your cart");
+    await press(user, "Browse restaurants");
+    await user.click(await screen.findByRole("button", { name: /Dosa Corner/ }));
+    const kind = await screen.findByRole("region", { name: "Masala Dosa" });
+    expect(kind.querySelectorAll("img")).toHaveLength(1); // one photo for both sizes
+    const blocked = screen.getByRole("region", { name: "Not for you" });
+    expect(blocked.textContent).toContain("Doesn’t fit a veg diet. Contains tree nuts");
+    expect(within(blocked).queryByRole("button")).toBeNull();
+    server.answers["POST /cart/items"] = () => Response.json(cart);
+    await press(user, "Add Masala Dosa from Dosa Corner");
+    await screen.findByText("From Dosa Corner");
+    expect(sent("/cart/items")[0]!.body).toEqual({ dish_id: "D1" });
+    server.answers["PATCH /cart/items/D1"] = () => fail(409, "conflict", "Too many.");
+    await user.click(within(kind).getByRole("button", { name: "One more" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("Too many.");
+    await press(user, "All restaurants");
+    await screen.findByRole("searchbox");
+  });
+
+  test("a closed restaurant's dishes can't be added", async () => {
+    server.answers["GET /restaurants/R2/menu"] = () =>
+      Response.json({ dishes: [menuDish({ name: "Veg Manchurian" })] });
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByText("Your cart");
+    await press(user, "Browse restaurants");
+    await user.click(await screen.findByRole("button", { name: /Biryani Express/ }));
+    await screen.findByRole("region", { name: "Veg Manchurian" });
+    expect(screen.queryByRole("button", { name: /^Add/ })).toBeNull();
+  });
+
+  test("Genie's daily limit is explained and leads here", async () => {
+    server.answers["POST /chat"] = () =>
+      stream(events({ type: "error", data: { code: "daily_limit", message: "No more today." } }));
+    const user = userEvent.setup();
+    render(<App />);
+    await say(user, "mutton");
+    await screen.findByText("No more today.");
+    await screen.findByText("Daily limit reached");
+    await press(user, "Browse restaurants instead");
+    await screen.findByRole("searchbox");
+  });
+});
+
+describe("ordering from the cart, without Genie", () => {
+  async function review(user: ReturnType<typeof userEvent.setup>) {
+    server.cart = cart;
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Review order" }));
+    return screen.findByRole("dialog");
+  }
+
+  test("shows the preview and orders only after Confirm", async () => {
+    server.answers["POST /orders/preview"] = () => Response.json(preview);
+    server.answers["POST /orders"] = () => {
+      server.cart = noCart;
+      return Response.json(order, { status: 201 });
+    };
+    const user = userEvent.setup();
+    const dialog = await review(user);
+    await within(dialog).findByText("12 MG Road");
+    expect(sent("/orders")).toHaveLength(0);
+    await user.click(within(dialog).getByRole("button", { name: "Confirm order" }));
+    await screen.findByText("Your order from Dosa Corner is placed.");
+    expect(sent("/orders")[0]!.body).toEqual({
+      confirmation_id: "abc",
+      confirm_high_value: false,
+    });
+    expect(sent("/chat")).toHaveLength(0);
+    await screen.findByText("Empty for now");
+  });
+
+  test("asks twice above ₹2,000", async () => {
+    server.answers["POST /orders/preview"] = () => Response.json({ ...preview, total: 2400 });
+    server.answers["POST /orders"] = () =>
+      sent("/orders").length === 1
+        ? fail(409, "high_value_confirmation_required", "Confirm again.")
+        : Response.json(order, { status: 201 });
+    const user = userEvent.setup();
+    const dialog = await review(user);
+    await user.click(await within(dialog).findByRole("button", { name: "Confirm order" }));
+    await user.click(await within(dialog).findByRole("button", { name: /Yes, order for/ }));
+    await screen.findByText("Your order from Dosa Corner is placed.");
+    expect(sent("/orders").map((c) => c.body.confirm_high_value)).toEqual([false, true]);
+  });
+
+  test("says why the cart can't be ordered", async () => {
+    server.answers["POST /orders/preview"] = () => fail(409, "restaurant_closed", "It is closed.");
+    const user = userEvent.setup();
+    const dialog = await review(user);
+    expect((await within(dialog).findByRole("alert")).textContent).toBe("It is closed.");
+    expect(within(dialog).queryByRole("button", { name: "Confirm order" })).toBeNull();
+  });
+});
+
+test("restaurants of the same kind in a city have different logos", () => {
+  const [restaurants] = Object.values(
+    import.meta.glob<{ id: string; city: string; cuisine: string }[]>(
+      "../../data/restaurants.json",
+      { eager: true, import: "default" },
+    ),
+  );
+  const logos = restaurants!.map((r) => `${r.city} ${r.cuisine} ${logoColour(r.id)}`);
+  expect(new Set(logos).size).toBe(120);
 });

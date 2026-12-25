@@ -15,14 +15,22 @@ const IDEAS: { icon: IconName; text: string }[] = [
   { icon: "star", text: "A dosa from a well-rated place" },
 ];
 
+/** Problems with Genie, not with the shop. */
+const GENIE_AWAY = new Set<string | undefined>([
+  "daily_limit",
+  "unavailable",
+  "too_many_requests",
+]);
+
 interface Props {
   state: State;
   actions: ReturnType<typeof useSession>["actions"];
   /** A request from elsewhere on the page, to put in the message box. */
   ask: { text: string } | null;
+  onBrowse: () => void;
 }
 
-export function Chat({ state, actions, ask }: Props) {
+export function Chat({ state, actions, ask, onBrowse }: Props) {
   const { entries, busy, loaded, preview, usual } = state;
   const foods = cravings(state.restaurants);
   const [draft, setDraft] = useState("");
@@ -140,6 +148,11 @@ export function Chat({ state, actions, ask }: Props) {
           {entries.map((entry, i) => (
             <Fragment key={i}>
               <Message entry={entry} writing={busy && i === replyIndex(entries)} />
+              {entry.kind === "notice" && GENIE_AWAY.has(entry.code) && (
+                <button className="button-link" onClick={onBrowse}>
+                  Browse restaurants instead
+                </button>
+              )}
               {entry.kind === "genie" && !!entry.restaurants?.length && (
                 <RestaurantCards
                   restaurants={entry.restaurants}

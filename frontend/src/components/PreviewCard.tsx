@@ -7,11 +7,21 @@ import { CuisinePicture } from "./Pictures";
 interface Props {
   preview: Preview;
   askedAgain: boolean;
+  busy?: boolean;
+  /** What to do once the preview has expired. */
+  renew?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }
 
-export function PreviewCard({ preview, askedAgain, onConfirm, onCancel }: Props) {
+export function PreviewCard({
+  preview,
+  askedAgain,
+  busy = false,
+  renew = "Ask Genie for a new one.",
+  onConfirm,
+  onCancel,
+}: Props) {
   const expired = useExpired(preview.expires_at);
   const total = rupees(preview.total);
 
@@ -54,10 +64,10 @@ export function PreviewCard({ preview, askedAgain, onConfirm, onCancel }: Props)
         <p className="warning">This is over your budget.</p>
       )}
       {expired ? (
-        <p className="warning">This preview has expired. Ask Genie for a new one.</p>
+        <p className="warning">This preview has expired. {renew}</p>
       ) : (
         <div className="preview-actions">
-          <button className="button-primary" onClick={onConfirm}>
+          <button className="button-primary" disabled={busy} onClick={onConfirm}>
             {askedAgain ? `Yes, order for ${total}` : "Confirm order"}
           </button>
           <button className="button-link" onClick={onCancel}>

@@ -1,9 +1,10 @@
 import tiffin from "../assets/tiffin.webp";
 import { dishPhoto } from "../dishes";
 import { rupees } from "../format";
+import { whyBlocked } from "../ordering";
 import type { Cart } from "../types";
 import { Icon } from "./Icon";
-import { CuisinePicture } from "./Pictures";
+import { RestaurantLogo } from "./RestaurantLogo";
 import { Stepper } from "./Stepper";
 
 /** What an empty tier suggests, and what it asks Genie for. */
@@ -19,10 +20,11 @@ interface Props {
   onQuantity: (dishId: string, quantity: number) => void;
   /** Puts a request in the message box, for the user to send. */
   onAsk: (request: string) => void;
+  onReview: () => void;
 }
 
 /** The cart as a tiffin: each dish fills a tier. */
-export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
+export function Tiffin({ cart, disabled, onQuantity, onAsk, onReview }: Props) {
   if (!cart) return null;
   const { items } = cart;
   const empty = items.length === 0;
@@ -38,12 +40,12 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
         <div className="cart-empty">
           <img src={tiffin} width={200} height={200} alt="" />
           <h3>Empty for now</h3>
-          <p>Dishes stack up here when Genie adds them.</p>
+          <p>Dishes stack up here when you or Genie add them.</p>
         </div>
       )}
       <div className="tiers">
         <h3>
-          <CuisinePicture cuisine={cart.restaurant?.cuisine} />
+          {cart.restaurant && <RestaurantLogo restaurant={cart.restaurant} />}
           {empty ? "Tiffin tiers" : `From ${cart.restaurant?.name}`}
         </h3>
         <ul>
@@ -62,7 +64,7 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
               />
               {item.blocked_reasons.map((reason) => (
                 <span key={reason} className="warning">
-                  {reason}
+                  {whyBlocked([reason])}
                 </span>
               ))}
             </li>
@@ -85,8 +87,13 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
       {!empty && (
         <p className="hint">
           {cart.eta_minutes !== null && `About ${cart.eta_minutes} minutes to reach you. `}
-          Ask Genie to order when it looks right.
+          Review it here, or ask Genie to order.
         </p>
+      )}
+      {!empty && (
+        <button className="button-primary" disabled={disabled} onClick={onReview}>
+          Review order
+        </button>
       )}
     </section>
   );

@@ -3,14 +3,21 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Api } from "../api";
 import { rupees } from "../format";
 import { type State, useSession } from "../session";
+import { Browse } from "./Browse";
 import { Chat } from "./Chat";
 import { Icon, Logo } from "./Icon";
 import { OrderCard, STATUS_TEXT } from "./OrderCard";
 import { ClosingTiffin } from "./Pictures";
 import { ProfileDialog } from "./ProfileDialog";
+import { ReviewDialog } from "./ReviewDialog";
 import { Tiffin } from "./Tiffin";
 
-const GENIE_STATUS = { ready: "Genie ready", busy: "Thinking", offline: "Offline" };
+const GENIE_STATUS = {
+  ready: "Genie ready",
+  busy: "Thinking",
+  resting: "Daily limit reached",
+  offline: "Offline",
+};
 
 interface Props {
   api: Api;
@@ -25,6 +32,11 @@ export function Home({ api, onSignedOut }: Props) {
   const { state, actions } = useSession(api, expired);
   const [showProfile, setShowProfile] = useState(false);
   const [showCart, setShowCart] = useState(false); // only matters on small screens
+  const [reviewing, setReviewing] = useState(false);
+  const [view, setView] = useState<"chat" | "browse">("chat");
+  const [browsed, setBrowsed] = useState(false); // loaded on the first visit, then kept
+  const [profileVersion, setProfileVersion] = useState(0);
+  const [read, setRead] = useState(0); // entries seen before leaving the chat
 
   // A new object every time, so the same request can be asked for twice.
   const [ask, setAsk] = useState<{ text: string } | null>(null);
@@ -33,13 +45,25 @@ export function Home({ api, onSignedOut }: Props) {
 
   const { cart, order } = state;
   const failed = !state.loaded && state.entries.length > 0;
-  const status = !online || failed ? "offline" : state.busy ? "busy" : "ready";
+  const last = state.entries.at(-1);
+  const resting = last?.kind === "notice" && last.code === "daily_limit";
+  const status =
+    !online || failed ? "offline" : state.busy ? "busy" : resting ? "resting" : "ready";
+  // The chat, where problems are written, is hidden while browsing.
+  const problem = view === "browse" && state.entries.length > read && last?.kind === "notice";
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const summary = count
     ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total)}`
     : order
       ? `Order: ${STATUS_TEXT[order.status]}`
       : "Cart is empty";
+
+  function show(next: "chat" | "browse") {
+    setView(next);
+    setShowCart(false);
+    setRead(state.entries.length);
+    if (next === "browse") setBrowsed(true);
+  }
 
   return (
     <div className="home">
@@ -66,10 +90,47 @@ export function Home({ api, onSignedOut }: Props) {
         onClick={() => setShowCart(!showCart)}
       >
         <span>{summary}</span>
-        <span>{showCart ? "Back to chat" : "View"}</span>
+        <span>{showCart ? (view === "chat" ? "Back to chat" : "Back to browsing") : "View"}</span>
       </button>
       <div className={showCart ? "columns columns-cart" : "columns"}>
-        <Chat state={state} actions={actions} ask={ask} />
+        <div className="workspace">
+          <nav className="views" aria-label="Ways to order">
+            <button
+              aria-current={view === "chat" ? "page" : undefined}
+              onClick={() => show("chat")}
+            >
+              <Icon name="send" size={20} /> Genie chat
+            </button>
+            <button
+              aria-current={view === "browse" ? "page" : undefined}
+              onClick={() => show("browse")}
+            >
+              <Icon name="store" size={20} /> Browse restaurants
+            </button>
+          </nav>
+          <div className="view" hidden={view !== "chat"}>
+            <Chat state={state} actions={actions} ask={ask} onBrowse={() => show("browse")} />
+          </div>
+          {browsed && (
+            <div className="view" hidden={view !== "browse"}>
+              <Browse
+                key={profileVersion}
+                api={api}
+                cart={cart}
+                disabled={state.busy}
+                actions={actions}
+              />
+            </div>
+          )}
+          {problem && (
+            <div className="notice toast" role="alert">
+              <p>{last.text}</p>
+              <button className="button-link" onClick={() => setRead(state.entries.length)}>
+                Close
+              </button>
+            </div>
+          )}
+        </div>
         <aside id="cart" aria-label="Cart and order">
           {order && (
             <OrderCard order={order} onCancel={() => actions.cancelOrder(order.id)} />
@@ -80,7 +141,11 @@ export function Home({ api, onSignedOut }: Props) {
             onQuantity={actions.setQuantity}
             onAsk={(text) => {
               setAsk({ text });
-              setShowCart(false);
+              show("chat");
+            }}
+            onReview={() => {
+              actions.reviewed();
+              setReviewing(true);
             }}
           />
           <p className="promise">
@@ -95,11 +160,24 @@ export function Home({ api, onSignedOut }: Props) {
           <p>Order placed</p>
         </div>
       )}
+      {reviewing && (
+        <ReviewDialog
+          api={api}
+          onClose={() => setReviewing(false)}
+          onOrdered={(placed) => {
+            setReviewing(false);
+            void actions.ordered(placed);
+          }}
+        />
+      )}
       {showProfile && (
         <ProfileDialog
           api={api}
           onClose={() => setShowProfile(false)}
-          onSaved={actions.profileSaved}
+          onSaved={() => {
+            setProfileVersion((n) => n + 1);
+            return actions.profileSaved();
+          }}
           onSignedOut={onSignedOut}
         />
       )}

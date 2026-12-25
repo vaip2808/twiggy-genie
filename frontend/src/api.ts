@@ -2,8 +2,11 @@ import type {
   Cart,
   ChatEvent,
   ChatHistory,
+  MenuDish,
   Order,
+  Place,
   Preferences,
+  Preview,
   Profile,
   RestaurantHit,
   Usual,
@@ -103,6 +106,21 @@ export function createApi(token: string) {
     restaurants: async () =>
       (await call<{ restaurants: RestaurantHit[] }>("GET", "/restaurants?limit=50"))
         .restaurants,
+    /** Every restaurant in the city, or those that match a search. */
+    browse: async (text: string) => {
+      const query = new URLSearchParams({ limit: "100", include_closed: "true" });
+      if (text) query.set("text", text);
+      return (await call<{ restaurants: Place[] }>("GET", `/restaurants?${query}`))
+        .restaurants;
+    },
+    menu: (id: string) => call<{ dishes: MenuDish[] }>("GET", `/restaurants/${id}/menu`),
+    previewOrder: () => call<Preview>("POST", "/orders/preview"),
+    /** Above ₹2,000 the server refuses the first try and asks for a second yes. */
+    placeOrder: (confirmationId: string, confirmHighValue: boolean) =>
+      call<Order>("POST", "/orders", {
+        confirmation_id: confirmationId,
+        confirm_high_value: confirmHighValue,
+      }),
     /** Calls onOrder for every new status. Returns when the server ends the stream. */
     followOrder: async (id: string, onOrder: (order: Order) => void, signal: AbortSignal) => {
       const connection = new AbortController();

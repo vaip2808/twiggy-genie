@@ -28,7 +28,7 @@ export interface Step {
 export type Entry =
   | { kind: "user"; text: string }
   | { kind: "genie"; text: string; steps: Step[]; restaurants?: RestaurantHit[] }
-  | { kind: "notice"; text: string }
+  | { kind: "notice"; text: string; code?: string }
   | { kind: "update"; text: string }; // the order moved on
 
 export interface State {
@@ -73,9 +73,10 @@ export type Action =
   | { type: "unsent" }
   | { type: "event"; event: ChatEvent }
   | { type: "finished" }
-  | { type: "notice"; text: string }
+  | { type: "notice"; text: string; code?: string }
   | { type: "cart"; cart: Cart }
   | { type: "order"; order: Order }
+  | { type: "ordered"; order: Order }
   | { type: "dismissed" }
   | { type: "cleared" };
 
@@ -188,7 +189,11 @@ function onEvent(state: State, event: ChatEvent): State {
     case "order":
       return { ...state, order: event.data, preview: null, askedAgain: false };
     case "error":
-      return reducer(state, { type: "notice", text: event.data.message });
+      return reducer(state, {
+        type: "notice",
+        text: event.data.message,
+        code: event.data.code,
+      });
     case "done":
       return state;
   }
@@ -244,11 +249,19 @@ export function reducer(state: State, action: Action): State {
       };
     }
     case "notice":
-      return { ...state, entries: [...state.entries, { kind: "notice", text: action.text }] };
+      return {
+        ...state,
+        entries: [...state.entries, { kind: "notice", text: action.text, code: action.code }],
+      };
     case "cart":
       return { ...state, cart: action.cart };
     case "order":
       return onOrder(state, action.order);
+    case "ordered": {
+      const text = UPDATE_TEXT.PLACED(action.order);
+      const entries: Entry[] = [...state.entries, { kind: "update", text }];
+      return { ...state, order: action.order, entries, preview: null, askedAgain: false };
+    }
     case "dismissed":
       return { ...state, preview: null, askedAgain: false };
     case "cleared":
@@ -270,7 +283,8 @@ export function useSession(api: Api, onSignedOut: () => void) {
   const report = useCallback(
     (error: unknown) => {
       if (error instanceof ApiError && error.status === 401) onSignedOut();
-      else if (error instanceof ApiError) dispatch({ type: "notice", text: error.message });
+      else if (error instanceof ApiError)
+        dispatch({ type: "notice", text: error.message, code: error.code });
       else throw error;
     },
     [onSignedOut],
@@ -389,6 +403,14 @@ export function useSession(api: Api, onSignedOut: () => void) {
         act(async () => {
           await api.dismissPreview();
           dispatch({ type: "dismissed" });
+        }),
+      /** A preview of the cart cancels the one in the chat. */
+      reviewed: () => dispatch({ type: "dismissed" }),
+      /** An order placed from the cart, not the chat. */
+      ordered: (order: Order) =>
+        act(async () => {
+          dispatch({ type: "ordered", order });
+          dispatch({ type: "cart", cart: await api.cart() });
         }),
       cancelOrder: (id: string) =>
         act(async () => dispatch({ type: "order", order: await api.cancelOrder(id) })),

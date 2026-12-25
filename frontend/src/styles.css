@@ -529,7 +529,8 @@ legend {
   border-radius: 50%;
   background: currentColor;
 }
-.genie-busy {
+.genie-busy,
+.genie-resting {
   background: var(--amber-light);
   color: #6b4700;
 }
@@ -592,6 +593,359 @@ legend {
 }
 .promise .icon {
   color: var(--green);
+}
+
+/* Chat or browse, beside the cart */
+.workspace {
+  position: relative;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  min-width: 0;
+  min-height: 0;
+}
+.views {
+  display: flex;
+  gap: 0.25rem;
+  justify-self: start;
+  margin: 1rem clamp(1rem, 6vw, 5.75rem) 0;
+  padding: 0.25rem;
+  border-radius: 1rem;
+  background: var(--sand);
+}
+.views button {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.8125rem;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.views button:hover {
+  color: var(--ink);
+}
+.views [aria-current] {
+  background: var(--white);
+  color: var(--ink);
+  box-shadow: var(--shadow);
+}
+.views [aria-current] .icon {
+  color: var(--red);
+}
+.view {
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+}
+.view[hidden] {
+  display: none;
+}
+.toast {
+  position: absolute;
+  inset: auto 1rem 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  box-shadow: 0 0.5rem 1.5rem rgb(60 17 10 / 0.25);
+}
+
+/* Browse restaurants */
+.browse {
+  overflow: hidden auto;
+  padding: 1.25rem clamp(1rem, 6vw, 5.75rem) 2.5rem;
+}
+.browse:focus {
+  outline: none;
+}
+.browse > * + * {
+  margin-top: 1rem;
+}
+.browse-search {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0 1.25rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 0.9375rem;
+  background: var(--white);
+  color: var(--ink-soft);
+}
+.browse-search:focus-within {
+  border-color: var(--red);
+}
+.browse-search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3.4375rem;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--ink);
+  text-overflow: ellipsis;
+}
+.banners {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.banners button {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 7rem;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  overflow: hidden;
+  text-align: left;
+}
+.banners img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.banners span {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 0.875rem 1.125rem;
+  background: linear-gradient(80deg, rgb(60 17 10 / 0.88), rgb(60 17 10 / 0.15));
+  color: var(--white);
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.kinds button {
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 2rem;
+  background: var(--white);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.kinds button:hover {
+  background: var(--side);
+}
+.kinds [aria-pressed="true"],
+.kinds [aria-pressed="true"]:hover {
+  border-color: var(--red);
+  background: var(--red);
+  color: var(--white);
+}
+.browse-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(17rem, 100%), 1fr));
+  gap: 1.75rem 1.25rem;
+}
+.browse .browse-list {
+  margin-top: 1.5rem;
+}
+.browse-list button {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0 0.75rem;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 1.25rem;
+  background: none;
+  text-align: left;
+}
+.browse-photo {
+  position: relative;
+  grid-column: 1 / -1;
+  height: 13rem;
+  margin-bottom: 0.75rem;
+  border-radius: 1.25rem;
+  overflow: hidden;
+}
+.browse-photo img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: scale 0.4s ease-out;
+}
+.browse-list button:hover img {
+  scale: 1.04;
+}
+.browse-time {
+  position: absolute;
+  left: 0.875rem;
+  bottom: 0.875rem;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 2rem;
+  background: var(--white);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.browse-time .icon {
+  color: var(--red);
+}
+.browse-list strong {
+  overflow-wrap: anywhere;
+  font-size: 1.1875rem;
+  font-weight: 600;
+  line-height: 1.25;
+}
+.browse-list small {
+  grid-column: 2 / -1;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.browse-list .restaurant-logo {
+  grid-row: 2 / span 2;
+}
+.rating {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 0.5rem;
+  background: var(--green);
+  color: var(--white);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.closed img {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+.browse-empty {
+  padding-block: 2rem;
+}
+.restaurant-logo {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 3.25rem;
+  height: 3.25rem;
+  border: 2px solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line-dark);
+}
+.restaurant-logo .cuisine {
+  width: 72%;
+  height: 72%;
+}
+
+/* One restaurant's menu */
+.menu > * + * {
+  margin-top: 1.25rem;
+}
+.menu-back {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding-inline: 0;
+}
+.menu-back .icon {
+  rotate: 180deg;
+}
+.menu header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.menu header .restaurant-logo {
+  width: 4.5rem;
+  height: 4.5rem;
+}
+.menu h2 {
+  font: 400 2.5rem/1.1 var(--display);
+  letter-spacing: -0.02em;
+}
+.menu h2:focus {
+  outline: none;
+}
+.menu header p,
+.menu-blocked p {
+  color: var(--ink-soft);
+}
+.menu-kind {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+  background: var(--white);
+  overflow: hidden;
+}
+/* As tall as the dishes beside it, whatever its own size */
+.menu-kind > img {
+  width: 100%;
+  height: 100%;
+  contain: size;
+  object-fit: cover;
+}
+.menu-kind > div {
+  padding: 1rem 1.25rem;
+}
+.menu-kind h3 {
+  font: 400 1.625rem/1.1 var(--display);
+}
+.menu-kind li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0;
+}
+.menu-kind li + li {
+  border-top: 1px solid var(--line);
+}
+.menu-kind .food-mark {
+  flex: none;
+}
+.menu-kind li > div,
+.menu-blocked li > div {
+  flex: 1;
+  display: grid;
+  min-width: 0;
+  line-height: 1.35;
+}
+.menu li strong {
+  font-weight: 600;
+}
+.menu li small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.menu-kind .stepper {
+  flex: none;
+}
+.menu-blocked ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+.menu-blocked li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.menu-blocked img {
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.75rem;
+  filter: grayscale(1);
+  opacity: 0.6;
 }
 
 /* Chat */
@@ -938,6 +1292,11 @@ legend {
   font: 400 1.625rem/1.1 var(--display);
   overflow-wrap: anywhere;
 }
+.place header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
 .place header p {
   margin-top: 0.25rem;
   color: var(--ink-soft);
@@ -1171,6 +1530,10 @@ legend {
 .tiers ul {
   display: grid;
   gap: 0.3125rem;
+}
+.tiers .restaurant-logo {
+  width: 2.5rem;
+  height: 2.5rem;
 }
 .tier {
   display: flex;
@@ -1429,6 +1792,20 @@ button.tier:hover {
   justify-content: space-between;
 }
 
+.review {
+  width: min(32rem, 100% - 2rem);
+}
+.review .preview {
+  padding: 0;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+.review .preview .cuisine {
+  top: 0;
+  right: 0;
+}
+
 /* Phones and short screens: the food starts below the words. */
 @media (max-width: 56rem), (max-height: 48rem) {
   .auth-video video {
@@ -1509,7 +1886,7 @@ button.tier:hover {
     grid-template-rows: minmax(0, 1fr);
   }
   .columns aside,
-  .columns-cart .chat {
+  .columns-cart .workspace {
     display: none;
   }
   .columns-cart aside {
@@ -1518,6 +1895,43 @@ button.tier:hover {
   }
   .log-inner {
     padding-inline: 1rem;
+  }
+  .views {
+    justify-self: stretch;
+    margin: 0.625rem 1rem 0;
+  }
+  .views button {
+    flex: 1;
+    justify-content: center;
+    padding-inline: 0.5rem;
+    font-size: 0.9375rem;
+  }
+  .browse {
+    padding: 1rem 1rem 2rem;
+  }
+  .banners button {
+    height: 5.5rem;
+  }
+  .banners span {
+    padding: 0.625rem 0.75rem;
+    font-size: 1rem;
+  }
+  /* One row to swipe, so the food starts sooner */
+  .kinds {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin-inline: -1rem;
+    padding-inline: 1rem;
+    scrollbar-width: none;
+  }
+  .kinds button {
+    flex: none;
+  }
+  .menu-kind {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .menu-kind > img {
+    height: 9rem;
   }
   .welcome > p {
     margin-bottom: 1.5rem;
