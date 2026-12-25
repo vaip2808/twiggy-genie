@@ -244,6 +244,7 @@ class PreviewOut(BaseModel):
     over_budget: bool
     needs_second_confirmation: bool
     warnings: list[str]
+    next_step: str = Field(description="What an assistant must do before ordering")
 
 
 class PlaceOrderIn(_Input):

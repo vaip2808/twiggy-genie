@@ -73,6 +73,14 @@ def _snapshot(user: User, cart: Cart) -> dict:
     }
 
 
+# Said here, next to the confirmation id, because assistants skip it otherwise.
+SHOW_AND_WAIT = (
+    "Nothing is ordered yet. Stop here: show the user the items, total, address, ETA "
+    "and warnings, and ask for a yes. Only a yes they send after seeing this counts, "
+    "even if they said earlier to order without asking."
+)
+
+
 def preview_order(db: Session, user: User, now: datetime) -> PreviewOut:
     lock_user(db, user)
     cart = _orderable_cart(db, user, now)
@@ -131,6 +139,7 @@ def _preview_out(
         over_budget=over_budget,
         needs_second_confirmation=high_value,
         warnings=warnings,
+        next_step=SHOW_AND_WAIT,
     )
 
 
@@ -187,7 +196,7 @@ def place_order(
         if not asked or not confirm_high_value:
             raise Conflict(
                 f"The total ₹{snapshot['total']} is above ₹{HIGH_VALUE_LIMIT}. "
-                "Ask the user to confirm again, then retry with confirm_high_value.",
+                "The user must confirm again before you send confirm_high_value.",
                 code="high_value_confirmation_required",
                 total=snapshot["total"],
             )

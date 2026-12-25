@@ -321,12 +321,14 @@ def test_high_value_order_always_asks_again(engine, server, token_for):
         await call("add_to_cart", dish_id="D0001", quantity=10)
         preview = await call("preview_order")
         assert preview["needs_second_confirmation"] and preview["over_budget"]
+        assert "ask for a yes" in preview["next_step"]
         arguments = {
             "confirmation_id": preview["confirmation_id"],
             "confirm_high_value": True,
         }
         first = await call("place_order", **arguments)
         assert "[high_value_confirmation_required]" in first
+        assert "Don't retry now" in first
         assert order_count(engine) == before
         assert (await call("place_order", **arguments))["status"] == "PLACED"
 
