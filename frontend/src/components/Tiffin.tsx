@@ -1,5 +1,4 @@
-import tiffin from "../assets/tiffin.webp";
-import { dishPhoto } from "../dishes";
+import { dishPhoto, EMPTY_CART_PHOTO } from "../dishes";
 import { rupees } from "../format";
 import { whyBlocked } from "../ordering";
 import type { Cart } from "../types";
@@ -32,7 +31,10 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk, onReview }: Props) {
     <section className="cart" aria-labelledby="cart-title">
       {empty && (
         <div className="cart-empty">
-          <img src={tiffin} width={200} height={200} alt="" />
+          <div className="cart-picture">
+            <img src={EMPTY_CART_PHOTO} width={480} height={480} alt="" />
+            <Icon name="bag" />
+          </div>
           <h3>Empty for now</h3>
           <p>Dishes stack up here when you or Genie add them.</p>
         </div>
@@ -40,7 +42,7 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk, onReview }: Props) {
       <div className="tiers">
         <h3>
           {cart.restaurant && <RestaurantLogo restaurant={cart.restaurant} />}
-          {empty ? "Tiffin tiers" : `From ${cart.restaurant?.name}`}
+          {empty ? "Add to your order" : `From ${cart.restaurant?.name}`}
         </h3>
         <ul>
           {items.map((item) => (
@@ -66,7 +68,7 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk, onReview }: Props) {
           {TIERS.slice(items.length).map((tier) => (
             <li key={tier.name}>
               <button className="tier" onClick={() => onAsk(tier.request)}>
-                Tier {TIERS.indexOf(tier) + 1} · {tier.name}
+                {tier.name}
                 <Icon name="add" size={22} />
               </button>
             </li>

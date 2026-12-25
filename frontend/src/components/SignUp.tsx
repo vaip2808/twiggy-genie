@@ -8,6 +8,7 @@ import {
   AllergyFields,
   DeliveryFields,
   DietField,
+  NameField,
   NO_PREFERENCES,
 } from "./PreferenceFields";
 
@@ -42,6 +43,7 @@ interface Props {
 /** Three short steps. The account is only created at the end of the last one. */
 export function SignUp({ email, onEmail, onSignIn }: Props) {
   const [step, setStep] = useState(0);
+  const [name, setName] = useState("");
   const [password, setPassword] = useState("");
   const [preferences, setPreferences] = useState<Preferences>(NO_PREFERENCES);
   const [error, setError] = useState("");
@@ -63,7 +65,9 @@ export function SignUp({ email, onEmail, onSignIn }: Props) {
     if (!isLast) return setStep(step + 1);
     setBusy(true);
     try {
-      onSignIn((await signup({ email, password, ...preferences })).token);
+      onSignIn(
+        (await signup({ name: name.trim(), email, password, ...preferences })).token,
+      );
     } catch (problem) {
       if (!(problem instanceof ApiError)) throw problem;
       setError(problem.message);
@@ -99,6 +103,7 @@ export function SignUp({ email, onEmail, onSignIn }: Props) {
       <div key={step} className="signup-fields">
         {step === 0 && (
           <>
+            <NameField required value={name} onChange={setName} />
             <label className="field">
               Email
               <input

@@ -1,6 +1,4 @@
-import "@fontsource-variable/bricolage-grotesque/opsz.css";
-import "@fontsource/instrument-serif/400.css";
-import "@fontsource/source-code-pro/500.css";
+import "@fontsource-variable/plus-jakarta-sans/wght.css";
 import "@fontsource/mukta/400.css";
 import "@fontsource/mukta/600.css";
 import "./styles.css";

@@ -74,7 +74,7 @@ async function json<T>(...args: Parameters<typeof send>): Promise<T> {
 
 const SILENT_FOR = 40_000;
 
-type SignupFields = Preferences & { email: string; password: string };
+type SignupFields = Preferences & { name: string; email: string; password: string };
 
 export const login = (email: string, password: string) =>
   json<{ token: string }>("POST", "/auth/login", null, { email, password });
@@ -88,7 +88,8 @@ export function createApi(token: string) {
   return {
     logout: () => call<void>("POST", "/auth/logout"),
     profile: () => call<Profile>("GET", "/profile"),
-    saveProfile: (changes: Preferences) => call<Profile>("PATCH", "/profile", changes),
+    saveProfile: (changes: Preferences & { name: string | null }) =>
+      call<Profile>("PATCH", "/profile", changes),
     cart: () => call<Cart>("GET", "/cart"),
     addItem: (dishId: string) => call<Cart>("POST", "/cart/items", { dish_id: dishId }),
     clearCart: () => call<Cart>("DELETE", "/cart"),
@@ -122,7 +123,11 @@ export function createApi(token: string) {
         confirm_high_value: confirmHighValue,
       }),
     /** Calls onOrder for every new status. Returns when the server ends the stream. */
-    followOrder: async (id: string, onOrder: (order: Order) => void, signal: AbortSignal) => {
+    followOrder: async (
+      id: string,
+      onOrder: (order: Order) => void,
+      signal: AbortSignal,
+    ) => {
       const connection = new AbortController();
       const stop = () => connection.abort();
       signal.addEventListener("abort", stop);

@@ -1,10 +1,11 @@
 import { Fragment, type KeyboardEvent, useEffect, useRef, useState } from "react";
 
 import { cravings } from "../food";
-import { formatReply, rupees } from "../format";
+import { formatReply, meal, rupees } from "../format";
 import { type Entry, replyIndex, type State, type Step, type useSession } from "../session";
 import { LANGUAGES, type Language, useVoice } from "../voice";
-import { Icon, type IconName } from "./Icon";
+import { DIETS } from "../types";
+import { Icon, type IconName, LogoTile } from "./Icon";
 import { PreviewCard } from "./PreviewCard";
 import { RestaurantCards } from "./RestaurantCards";
 
@@ -31,7 +32,7 @@ interface Props {
 }
 
 export function Chat({ state, actions, ask, onBrowse }: Props) {
-  const { entries, busy, loaded, preview, usual } = state;
+  const { entries, busy, loaded, preview, usual, profile } = state;
   const foods = cravings(state.restaurants);
   const [draft, setDraft] = useState("");
   const log = useRef<HTMLDivElement>(null);
@@ -113,8 +114,19 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
         <div className="log-inner">
           {welcome && (
             <section className="welcome">
-              <h2>What do you feel like eating?</h2>
-              <p>Tell Genie a dish, a mood, a budget or how soon you need it.</p>
+              <LogoTile />
+              <h2>
+                Hey{profile?.name && ` ${profile.name}`}, what’s for {meal(new Date())}?
+              </h2>
+              <p>
+                {voice.supported ? "Type or speak" : "Type"} in English or Hinglish.
+                {profile && (
+                  <>
+                    {" "}
+                    Filtered for <strong>{DIETS[profile.diet]}</strong>.
+                  </>
+                )}
+              </p>
               {foods.length > 0 && (
                 <ul className="cravings" aria-label="Kinds of food you can order now">
                   {foods.map(({ cuisine, photo, request, from }, i) => (
@@ -130,24 +142,26 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
               )}
               <ul className="ideas">
                 {usual?.restaurant && usual.can_order_now && (
-                  <li className="usual">
+                  <li>
                     <button onClick={() => say("My usual, please")}>
-                      <Icon name="clock" />
-                      <span>Your usual from {usual.restaurant.name}?</span>
-                      <Icon name="arrow" size={20} />
+                      <Icon name="clock" size={20} />
+                      Your usual from {usual.restaurant.name}?
                     </button>
                   </li>
                 )}
                 {IDEAS.map(({ icon, text }) => (
                   <li key={text}>
                     <button onClick={() => say(text)}>
-                      <Icon name={icon} />
-                      <span>{text}</span>
-                      <Icon name="arrow" size={20} />
+                      <Icon name={icon} size={20} />
+                      {text}
                     </button>
                   </li>
                 ))}
               </ul>
+              <button className="button-link browse-all" onClick={onBrowse}>
+                Browse all restaurants{profile && ` in ${profile.city}`}
+                <Icon name="arrow" size={20} />
+              </button>
             </section>
           )}
           {entries.map((entry, i) => (

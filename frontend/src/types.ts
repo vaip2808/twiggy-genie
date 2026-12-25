@@ -10,7 +10,12 @@ export const ALLERGENS = {
   soy: "Soy",
   tree_nut: "Tree nuts",
 };
-export const DIETS = { veg: "Veg", jain: "Jain", eggetarian: "Eggetarian", nonveg: "Non-veg" };
+export const DIETS = {
+  veg: "Veg",
+  jain: "Jain",
+  eggetarian: "Eggetarian",
+  nonveg: "Non-veg",
+};
 export type Diet = keyof typeof DIETS;
 
 export interface Preferences {
@@ -23,6 +28,7 @@ export interface Preferences {
 
 export interface Profile extends Preferences {
   email: string | null;
+  name: string | null;
 }
 
 export interface Restaurant {
@@ -95,12 +101,7 @@ export interface Preview {
 }
 
 export type OrderStatus =
-  | "PLACED"
-  | "ACCEPTED"
-  | "PREPARING"
-  | "OUT_FOR_DELIVERY"
-  | "DELIVERED"
-  | "CANCELLED";
+  "PLACED" | "ACCEPTED" | "PREPARING" | "OUT_FOR_DELIVERY" | "DELIVERED" | "CANCELLED";
 
 export interface Order {
   id: string;

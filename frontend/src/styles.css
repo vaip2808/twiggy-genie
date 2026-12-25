@@ -16,9 +16,7 @@
   --error: #b3261e;
   --white: #fff;
 
-  --text: "Bricolage Grotesque Variable", "Mukta", system-ui, sans-serif;
-  --display: "Instrument Serif", "Mukta", Georgia, serif;
-  --number: "Source Code Pro", ui-monospace, monospace;
+  --text: "Plus Jakarta Sans Variable", "Mukta", system-ui, sans-serif;
   --shadow: 0 1px 3px rgb(87 60 30 / 0.1);
   --round: 1.75rem;
   --focus: var(--orange);
@@ -52,14 +50,14 @@ fieldset {
   min-width: 0;
 }
 h2 {
-  font-size: 1.5625rem;
-  letter-spacing: 0;
+  font-size: 1.375rem;
+  letter-spacing: -0.01em;
   font-weight: 600;
   line-height: 1.2;
 }
 body {
-  font: 400 1.0625rem/1.5 var(--text);
-  letter-spacing: 0.015em;
+  font: 400 1rem/1.55 var(--text);
+  word-spacing: 0.06em;
 }
 button,
 input,
@@ -67,6 +65,7 @@ select,
 textarea {
   font: inherit;
   letter-spacing: inherit;
+  word-spacing: inherit;
   color: inherit;
 }
 button {
@@ -100,7 +99,7 @@ textarea::placeholder {
   display: flex;
   align-items: center;
   gap: 0.625rem;
-  font: 600 1.5625rem/1 var(--text);
+  font: 700 1.375rem/1 var(--text);
   letter-spacing: -0.02em;
   white-space: nowrap;
 }
@@ -274,7 +273,7 @@ legend {
   gap: 1.875rem;
 }
 .auth-pitch h1 {
-  font: 400 clamp(2.75rem, 4.5vw, 4.5rem) / 1.1 var(--display);
+  font: 700 clamp(2.25rem, 3.2vw, 3.25rem) / 1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .auth-promise {
@@ -346,7 +345,7 @@ legend {
 .auth-form h2 {
   margin-bottom: 0.3125rem;
   color: var(--ink);
-  font: 400 3.125rem/1.1 var(--display);
+  font: 700 2rem/1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .password,
@@ -925,7 +924,7 @@ legend {
   height: 4.5rem;
 }
 .menu h2 {
-  font: 400 2.5rem/1.1 var(--display);
+  font: 700 1.75rem/1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .menu h2:focus {
@@ -954,7 +953,7 @@ legend {
   padding: 1rem 1.25rem;
 }
 .menu-kind h3 {
-  font: 400 1.625rem/1.1 var(--display);
+  font: 700 1.1875rem/1.3 var(--text);
 }
 .menu-kind li {
   display: flex;
@@ -1030,23 +1029,46 @@ legend {
   padding: 1.75rem 1.25rem;
 }
 .welcome {
+  display: grid;
+  justify-items: center;
   margin-block: auto;
+  text-align: center;
+}
+.welcome .logo-tile {
+  width: 4rem;
+  height: 4rem;
+  margin-bottom: 1.25rem;
+  border-radius: 1.25rem;
+  background: linear-gradient(135deg, var(--orange-bright), var(--orange));
+}
+.welcome .logo-tile svg {
+  width: 2.25rem;
+  height: 2.25rem;
 }
 .welcome h2 {
-  font: 400 clamp(2.5rem, 4vw, 3.75rem) / 1.1 var(--display);
+  max-width: 36rem;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  font: 700 clamp(1.75rem, 2.4vw, 2.25rem) / 1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .welcome > p {
   margin: 0.5rem 0 1.5rem;
   color: var(--ink-soft);
-  font-size: 1.25rem;
-  letter-spacing: 0;
+}
+.welcome > p strong {
+  color: var(--ink);
+  font-weight: 600;
 }
 .welcome .cravings {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
-  gap: 1.25rem 1rem;
-  margin-bottom: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.cravings li {
+  width: 6.75rem;
 }
 .cravings button {
   display: grid;
@@ -1112,43 +1134,40 @@ legend {
   font-size: 0.9375rem;
 }
 .welcome .ideas {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(17rem, 100%), 1fr));
-  gap: 1.25rem;
-}
-.welcome .usual {
-  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.625rem;
 }
 .ideas button {
   display: flex;
-  align-items: flex-start;
-  gap: 0.625rem;
-  width: 100%;
-  min-height: 4.375rem;
-  height: 100%;
-  padding: 1.25rem 1.3125rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.125rem;
   border: 1px solid var(--line-dark);
-  border-radius: 0.9375rem;
-  background: var(--white);
+  border-radius: 1.5rem;
+  background: var(--side);
+  font-size: 0.9375rem;
+  font-weight: 600;
   text-align: left;
+}
+.browse-all {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+  margin-top: 1rem;
 }
 .ideas button:hover {
   border-color: var(--orange);
 }
-.ideas span {
-  flex: 1;
-}
-.welcome .icon {
-  margin-top: 0.0625rem;
+.ideas .icon {
   color: var(--orange-bright);
 }
-.welcome .icon-group,
-.welcome .icon-leaf {
+.ideas .icon-group,
+.ideas .icon-leaf {
   color: var(--green);
-}
-.welcome .icon-arrow {
-  margin-top: 0.1875rem;
-  color: var(--ink-soft);
 }
 .said {
   align-self: flex-end;
@@ -1345,7 +1364,7 @@ legend {
   scroll-snap-align: start;
 }
 .place h3 {
-  font: 400 1.625rem/1.1 var(--display);
+  font: 700 1.1875rem/1.3 var(--text);
   overflow-wrap: anywhere;
 }
 .place header {
@@ -1499,7 +1518,7 @@ legend {
   padding-right: 5.5rem;
 }
 .preview h2 {
-  font: 400 2.25rem/1.1 var(--display);
+  font: 700 1.5rem/1.2 var(--text);
   letter-spacing: -0.01em;
 }
 .preview table {
@@ -1516,7 +1535,7 @@ legend {
   vertical-align: top;
 }
 .preview td {
-  font-family: var(--number);
+  font-variant-numeric: tabular-nums;
 }
 .preview td:first-child {
   width: 3.5rem;
@@ -1550,17 +1569,42 @@ legend {
   border-radius: 1rem;
   background: var(--sand);
   color: var(--ink-soft);
-  font: 500 1rem/1.5625rem var(--number);
+  font: 500 1rem/1.5625rem var(--text);
+  font-variant-numeric: tabular-nums;
 }
 .cart-empty {
   padding: 0.75rem 1.25rem 0;
   color: var(--ink-soft);
   text-align: center;
 }
-.cart-empty img {
-  display: block;
+.cart-empty p {
+  text-wrap: balance;
+}
+.cart-picture {
+  position: relative;
+  width: 8rem;
   margin: 0 auto 1.25rem;
-  border-radius: 1.25rem;
+}
+.cart-picture img {
+  display: block;
+  width: 8rem;
+  height: 8rem;
+  border: 4px solid var(--white);
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px var(--line);
+  object-fit: cover;
+}
+.cart-picture .icon {
+  position: absolute;
+  right: -0.25rem;
+  bottom: -0.25rem;
+  width: 3rem;
+  height: 3rem;
+  padding: 0.6875rem;
+  border: 3px solid var(--white);
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--white);
 }
 .cart-empty h3 {
   margin-bottom: 0.25rem;
@@ -1642,7 +1686,7 @@ button.tier:hover {
   overflow-wrap: anywhere;
 }
 .tier-price {
-  font-family: var(--number);
+  font-variant-numeric: tabular-nums;
 }
 .stepper {
   display: inline-flex;
@@ -1662,7 +1706,8 @@ button.tier:hover {
 }
 .stepper output {
   min-width: 2.5rem;
-  font: 500 1rem/1 var(--number);
+  font: 500 1rem/1 var(--text);
+  font-variant-numeric: tabular-nums;
   text-align: center;
 }
 .stepper output span {
@@ -1704,7 +1749,7 @@ button.tier:hover {
   font: 500 0.9375rem/1.4 var(--text);
 }
 .order-status {
-  font: 400 2.5rem/1.05 var(--display);
+  font: 700 1.625rem/1.2 var(--text);
   letter-spacing: -0.01em;
 }
 .road {
@@ -1756,7 +1801,7 @@ button.tier:hover {
   box-shadow: 0 1rem 3rem rgb(50 28 14 / 0.2);
 }
 .placed p {
-  font: 400 2.25rem/1 var(--display);
+  font: 700 1.5rem/1.2 var(--text);
 }
 .closing {
   width: 8.5rem;
@@ -1828,7 +1873,7 @@ button.tier:hover {
   background: rgb(50 28 14 / 0.55);
 }
 .dialog h2 {
-  font: 400 2.5rem/1.1 var(--display);
+  font: 700 1.75rem/1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .dialog form {
@@ -1994,19 +2039,8 @@ button.tier:hover {
   .menu-kind > img {
     height: 9rem;
   }
-  .welcome > p {
-    margin-bottom: 1.5rem;
-    font-size: 1.0625rem;
-  }
-  .welcome .cravings {
-    grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
-    margin-bottom: 1.75rem;
-  }
-  .welcome .ideas {
-    gap: 0.625rem;
-  }
-  .ideas button {
-    padding: 0.875rem 1rem;
+  .cravings li {
+    width: 5.5rem;
   }
   .composer {
     padding: 0.5rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));

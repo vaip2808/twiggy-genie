@@ -1,8 +1,8 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { type Api, ApiError } from "../api";
-import type { Preferences, Profile } from "../types";
-import { PreferenceFields } from "./PreferenceFields";
+import type { Profile } from "../types";
+import { NameField, PreferenceFields } from "./PreferenceFields";
 
 interface Props {
   api: Api;
@@ -25,10 +25,10 @@ export function ProfileDialog({ api, onClose, onSaved, onSignedOut }: Props) {
   async function save(event: FormEvent) {
     event.preventDefault();
     const { address, city, diet, allergens, budget } = profile!;
-    const changes: Preferences = { address, city, diet, allergens, budget };
+    const name = profile!.name?.trim() || null;
     setBusy(true);
     try {
-      await api.saveProfile(changes);
+      await api.saveProfile({ name, address, city, diet, allergens, budget });
       onSaved();
       onClose();
     } catch (problem) {
@@ -44,7 +44,12 @@ export function ProfileDialog({ api, onClose, onSaved, onSignedOut }: Props) {
   }
 
   return (
-    <dialog ref={dialog} className="dialog" aria-labelledby="profile-title" onClose={onClose}>
+    <dialog
+      ref={dialog}
+      className="dialog"
+      aria-labelledby="profile-title"
+      onClose={onClose}
+    >
       <form onSubmit={save}>
         <header>
           <h2 id="profile-title">Your profile</h2>
@@ -60,6 +65,10 @@ export function ProfileDialog({ api, onClose, onSaved, onSignedOut }: Props) {
         {profile && (
           <>
             {profile.email && <p>{profile.email}</p>}
+            <NameField
+              value={profile.name ?? ""}
+              onChange={(name) => setProfile({ ...profile, name })}
+            />
             <PreferenceFields
               value={profile}
               onChange={(preferences) => setProfile({ ...profile, ...preferences })}

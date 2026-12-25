@@ -13,6 +13,30 @@ interface Props {
   onChange: (value: Preferences) => void;
 }
 
+interface NameProps {
+  value: string;
+  onChange: (value: string) => void;
+  required?: boolean;
+}
+
+export function NameField({ value, onChange, required }: NameProps) {
+  return (
+    <label className="field">
+      {required ? "Your name" : "Your name (optional)"}
+      <input
+        required={required}
+        pattern=".*\S.*"
+        title="Not only spaces"
+        maxLength={60}
+        autoComplete="name"
+        placeholder="Ananya Rao"
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+      />
+    </label>
+  );
+}
+
 /** Everything on one page, for the profile. Signing up asks it in steps. */
 export function PreferenceFields(props: Props) {
   return (
@@ -94,7 +118,11 @@ export function DeliveryFields({ value, onChange }: Props) {
       <div className="field-row">
         <label className="field">
           City
-          <select required value={value.city} onChange={(e) => set({ city: e.target.value })}>
+          <select
+            required
+            value={value.city}
+            onChange={(e) => set({ city: e.target.value })}
+          >
             <option value="" disabled>
               Choose a city
             </option>
@@ -112,7 +140,9 @@ export function DeliveryFields({ value, onChange }: Props) {
             max={1000000}
             step={1}
             value={value.budget ?? ""}
-            onChange={(e) => set({ budget: e.target.value ? Number(e.target.value) : null })}
+            onChange={(e) =>
+              set({ budget: e.target.value ? Number(e.target.value) : null })
+            }
           />
         </label>
       </div>

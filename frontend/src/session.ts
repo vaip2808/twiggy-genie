@@ -1,11 +1,4 @@
-import {
-  type Dispatch,
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-} from "react";
+import { type Dispatch, useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 
 import { type Api, ApiError } from "./api";
 import type {
@@ -15,6 +8,7 @@ import type {
   Order,
   OrderStatus,
   Preview,
+  Profile,
   RestaurantHit,
   Usual,
 } from "./types";
@@ -40,7 +34,8 @@ export interface State {
   /** The user said yes once; orders above ₹2,000 need another. */
   askedAgain: boolean;
   order: Order | null;
-  /** What the welcome screen offers. */
+  /** For the greeting, and what the welcome screen offers. */
+  profile: Profile | null;
   usual: Usual | null;
   restaurants: RestaurantHit[];
 }
@@ -53,11 +48,12 @@ export const initialState: State = {
   preview: null,
   askedAgain: false,
   order: null,
+  profile: null,
   usual: null,
   restaurants: [],
 };
 
-type Welcome = Pick<State, "usual" | "restaurants">;
+type Welcome = Pick<State, "profile" | "usual" | "restaurants">;
 
 export type Action =
   | {
@@ -235,7 +231,10 @@ export function reducer(state: State, action: Action): State {
         ],
       };
     case "unsent":
-      return { ...state, entries: state.entries.toSpliced(replyIndex(state.entries) - 1, 2) };
+      return {
+        ...state,
+        entries: state.entries.toSpliced(replyIndex(state.entries) - 1, 2),
+      };
     case "event":
       return onEvent(state, action.event);
     case "finished": {
@@ -251,7 +250,10 @@ export function reducer(state: State, action: Action): State {
     case "notice":
       return {
         ...state,
-        entries: [...state.entries, { kind: "notice", text: action.text, code: action.code }],
+        entries: [
+          ...state.entries,
+          { kind: "notice", text: action.text, code: action.code },
+        ],
       };
     case "cart":
       return { ...state, cart: action.cart };
@@ -298,11 +300,12 @@ export function useSession(api: Api, onSignedOut: () => void) {
 
   /** Only shortcuts, so the page works without them. */
   const getWelcome = useCallback(async (): Promise<Welcome> => {
-    const [usual, restaurants] = await Promise.all([
+    const [profile, usual, restaurants] = await Promise.all([
+      api.profile().catch(() => null),
       api.usual().catch(() => null),
       api.restaurants().catch(() => []),
     ]);
-    return { usual, restaurants };
+    return { profile, usual, restaurants };
   }, [api]);
 
   const load = useCallback(async () => {

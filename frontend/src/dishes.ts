@@ -12,6 +12,9 @@ export function dishPhoto(name: string): string | undefined {
   return FILES[`./assets/dishes/${kind}.webp`];
 }
 
+/** The photo in an empty cart: vegetarian, so that it suits everyone. */
+export const EMPTY_CART_PHOTO = dishPhoto("Veg Dum Biryani");
+
 export interface Featured<R extends RestaurantHit> {
   restaurant: R;
   /** The featured dish comes first. */

@@ -8,6 +8,7 @@ import { CuisinePicture } from "./components/Pictures";
 import { dishPhoto, featured } from "./dishes";
 import { logoColour } from "./components/RestaurantLogo";
 import { FOOD } from "./food";
+import { meal } from "./format";
 import type {
   Cart,
   ChatEvent,
@@ -91,6 +92,11 @@ const menuDish = (changes: Partial<MenuDish>): MenuDish => ({
   ...changes,
 });
 
+const asha = {
+  ...{ name: "Asha Rao", email: "a@example.com", address: "12 FC Road" },
+  ...{ city: "Pune", diet: "nonveg", allergens: [], budget: null },
+};
+
 type Call = { method: string; path: string; body: any; token: string | null };
 let calls: Call[];
 let server: {
@@ -141,6 +147,7 @@ beforeEach(() => {
     if (path === "/cart") return Response.json(server.cart);
     if (path.startsWith("/restaurants?"))
       return Response.json({ restaurants: server.restaurants });
+    if (path === "/profile") return Response.json(asha);
     if (path === "/orders/usual")
       return Response.json({ restaurant: null, can_order_now: false });
     if (path.endsWith("/events")) return new Response(new ReadableStream()); // stays open
@@ -314,6 +321,7 @@ test("signing up sends the diet and allergies the user chose", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Create an account" }));
+  await user.type(screen.getByLabelText("Your name"), " Asha Rao ");
   await user.type(screen.getByLabelText("Email"), "a@example.com");
   await user.type(screen.getByLabelText("Password"), "long enough");
   const next = () => user.click(screen.getByRole("button", { name: "Continue" }));
@@ -329,8 +337,9 @@ test("signing up sends the diet and allergies the user chose", async () => {
   await user.selectOptions(screen.getByLabelText("City"), "Pune");
   await user.type(screen.getByLabelText("Delivery address"), "4 FC Road");
   await user.click(screen.getByRole("button", { name: "Create account" }));
-  await screen.findByText("What do you feel like eating?");
+  await screen.findByRole("heading", { name: /^Hey/ });
   expect(sent("/auth/signup")[0]!.body).toEqual({
+    name: "Asha Rao",
     email: "a@example.com",
     password: "long enough",
     address: "4 FC Road",
@@ -350,6 +359,7 @@ test("going back keeps the answers, and a taken email is asked for again", async
   render(<App />);
   const press = (name: string) => user.click(screen.getByRole("button", { name }));
   await press("Create an account");
+  await user.type(screen.getByLabelText("Your name"), " Asha Rao ");
   await user.type(screen.getByLabelText("Email"), "a@example.com");
   await user.type(screen.getByLabelText("Password"), "long enough");
   await press("Show password");
@@ -426,16 +436,21 @@ test("a wrong password shows the server's message", async () => {
 
 test("saving the profile sends only the preferences", async () => {
   const saved = { city: "Pune", diet: "veg", allergens: [], address: "x", budget: 500 };
-  const profile = { ...saved, email: "a@example.com", lat: 1, lng: 2 };
+  const profile = { ...saved, email: "a@example.com", name: null, lat: 1, lng: 2 };
   server.answers["GET /profile"] = () => Response.json(profile);
   server.answers["PATCH /profile"] = () => Response.json(profile);
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole("button", { name: "Profile" }));
   await user.click(await screen.findByLabelText("Peanut"));
+  await user.type(screen.getByLabelText("Your name (optional)"), "Asha ");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.queryByText("Your profile")).toBeNull());
-  expect(sent("/profile")[0]!.body).toEqual({ ...saved, allergens: ["peanut"] });
+  expect(sent("/profile")[0]!.body).toEqual({
+    ...saved,
+    name: "Asha",
+    allergens: ["peanut"],
+  });
 });
 
 const at = (...statuses: OrderStatus[]): Order => ({
@@ -468,7 +483,7 @@ test("order updates are pushed into the chat, each one once", async () => {
   line.push(at("PLACED"));
   line.push(at("PLACED", "ACCEPTED"));
   expect(await screen.findByText("Dosa Corner accepted your order.")).toBeTruthy();
-  expect(screen.getByText("What do you feel like eating?")).toBeTruthy(); // still there
+  expect(screen.getByRole("heading", { name: /^Hey/ })).toBeTruthy(); // still there
   line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY"));
   await screen.findByText("Your food is on its way.");
   line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"));
@@ -524,7 +539,7 @@ test("offers the usual order only when it can be ordered", async () => {
   unmount();
   usual.can_order_now = false;
   render(<App />);
-  await screen.findByText("What do you feel like eating?");
+  await screen.findByRole("heading", { name: /^Hey/ });
   expect(screen.queryByText(/Your usual/)).toBeNull();
 });
 
@@ -672,7 +687,7 @@ test("dishes fill the tiers", async () => {
   expect(document.querySelectorAll("#cart .cuisine")).toHaveLength(1);
   expect(screen.getByText("Masala Dosa")).toBeTruthy();
   expect(screen.queryByRole("button", { name: /Main dish/ })).toBeNull();
-  expect(screen.getByRole("button", { name: /Tier 2/ })).toBeTruthy();
+  expect(screen.getByRole("button", { name: /Side or bread/ })).toBeTruthy();
 });
 
 test("offers only the kinds of food the server says can be ordered", async () => {
@@ -1060,6 +1075,46 @@ test("a new chat starts at the top", async () => {
   const scrollTo = vi.fn();
   screen.getByRole("log").scrollTo = scrollTo;
   await user.click(screen.getByRole("button", { name: "New chat" }));
-  await screen.findByText("What do you feel like eating?");
+  await screen.findByRole("heading", { name: /^Hey/ });
   expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
+});
+
+test("greets the user by name, with their diet, and leads to the restaurants", async () => {
+  const user = userEvent.setup();
+  render(<App />);
+  await screen.findByRole("heading", {
+    name: /^Hey Asha Rao, what’s for (breakfast|lunch|snacks|dinner)\?$/,
+  });
+  expect(screen.getByText("Non-veg")).toBeTruthy();
+  await user.click(screen.getByRole("button", { name: "Browse all restaurants in Pune" }));
+  await screen.findByRole("searchbox");
+});
+
+test("greets people without a name, or when the profile can't be read", async () => {
+  server.answers["GET /profile"] = () => Response.json({ ...asha, name: null });
+  render(<App />);
+  await screen.findByRole("heading", { name: /^Hey, what’s for/ });
+  cleanup();
+  server.answers["GET /profile"] = () => fail(500, "internal", "Oops");
+  render(<App />);
+  await screen.findByRole("heading", { name: /^Hey, what’s for/ });
+  expect(screen.queryByText(/Filtered for/)).toBeNull();
+});
+
+test("a name is only ever text", async () => {
+  server.answers["GET /profile"] = () =>
+    Response.json({ ...asha, name: "<img src=x onerror=alert(1)>" });
+  render(<App />);
+  const heading = await screen.findByRole("heading", { name: /^Hey <img/ });
+  expect(heading.querySelector("img")).toBeNull();
+});
+
+test.each([
+  ["2026-01-15T00:00:00Z", "breakfast"], // 5:30 am in India
+  ["2026-01-15T05:30:00Z", "lunch"],
+  ["2026-01-15T10:30:00Z", "snacks"],
+  ["2026-01-15T13:30:00Z", "dinner"],
+  ["2026-01-15T18:30:00Z", "dinner"], // midnight
+])("at %s people eat %s", (now, expected) => {
+  expect(meal(new Date(now))).toBe(expected);
 });
