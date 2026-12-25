@@ -57,7 +57,10 @@ model isn't trusted with the decision:
 
 An outside client could still call `place_order` without asking its user. The server can't
 see that conversation. It guarantees that a preview of exactly this order came first, and
-the tool descriptions tell the client to ask.
+the tool descriptions and the preview itself tell the client to stop and ask. A plain model
+did skip that step until we said so [more firmly](README.md#another-assistant-on-the-mcp-server).
+We didn't add a forced delay between preview and order: it would slow down honest clients, and
+a client that ignores its user could simply wait.
 
 ## How Genie decides to ask or act
 
