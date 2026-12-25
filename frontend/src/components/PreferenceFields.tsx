@@ -13,52 +13,84 @@ interface Props {
   onChange: (value: Preferences) => void;
 }
 
-/** Address, diet, allergies and budget: used at sign-up and in the profile. */
-export function PreferenceFields({ value, onChange }: Props) {
-  const set = (changes: Partial<Preferences>) => onChange({ ...value, ...changes });
+/** Everything on one page, for the profile. Signing up asks it in steps. */
+export function PreferenceFields(props: Props) {
+  return (
+    <>
+      <DietField {...props} />
+      <AllergyFields {...props} />
+      <DeliveryFields {...props} />
+    </>
+  );
+}
+
+interface DietProps extends Props {
+  /** Shows each diet as a card with a photo. */
+  cards?: Record<Diet, { photo?: string; about: string }>;
+}
+
+export function DietField({ value, onChange, cards }: DietProps) {
+  return (
+    <fieldset>
+      <legend className={cards && "visually-hidden"}>What do you eat?</legend>
+      <div className={cards ? "diet-cards" : "choices"}>
+        {Object.entries(DIETS).map(([diet, label]) => (
+          <label key={diet} className={cards ? "diet-card" : "choice"}>
+            <input
+              type="radio"
+              name="diet"
+              required
+              aria-label={label}
+              aria-describedby={cards && `about-${diet}`}
+              checked={value.diet === diet}
+              onChange={() => onChange({ ...value, diet: diet as Diet })}
+            />
+            {cards && (
+              <img src={cards[diet as Diet].photo} width={480} height={480} alt="" />
+            )}
+            <span className={`food-mark food-mark-${diet}`} aria-hidden="true" />
+            {cards ? <strong>{label}</strong> : label}
+            {cards && <small id={`about-${diet}`}>{cards[diet as Diet].about}</small>}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+export function AllergyFields({ value, onChange }: Props) {
   const toggle = (allergen: string) =>
-    set({
+    onChange({
+      ...value,
       allergens: value.allergens.includes(allergen)
         ? value.allergens.filter((a) => a !== allergen)
         : [...value.allergens, allergen],
     });
 
   return (
+    <fieldset>
+      <legend>Any allergies?</legend>
+      <div className="choices">
+        {Object.entries(ALLERGENS).map(([allergen, label]) => (
+          <label key={allergen} className="choice">
+            <input
+              type="checkbox"
+              checked={value.allergens.includes(allergen)}
+              onChange={() => toggle(allergen)}
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <p className="hint">Dishes that contain these can't be added to your cart.</p>
+    </fieldset>
+  );
+}
+
+export function DeliveryFields({ value, onChange }: Props) {
+  const set = (changes: Partial<Preferences>) => onChange({ ...value, ...changes });
+  return (
     <>
-      <fieldset>
-        <legend>What do you eat?</legend>
-        <div className="choices">
-          {Object.entries(DIETS).map(([diet, label]) => (
-            <label key={diet} className="choice">
-              <input
-                type="radio"
-                name="diet"
-                required
-                checked={value.diet === diet}
-                onChange={() => set({ diet: diet as Diet })}
-              />
-              <span className={`food-mark food-mark-${diet}`} aria-hidden="true" />
-              {label}
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <fieldset>
-        <legend>Any allergies?</legend>
-        <div className="choices">
-          {Object.entries(ALLERGENS).map(([allergen, label]) => (
-            <label key={allergen} className="choice">
-              <input
-                type="checkbox"
-                checked={value.allergens.includes(allergen)}
-                onChange={() => toggle(allergen)}
-              />
-              {label}
-            </label>
-          ))}
-        </div>
-        <p className="hint">Dishes that contain these can't be added to your cart.</p>
-      </fieldset>
       <div className="field-row">
         <label className="field">
           City

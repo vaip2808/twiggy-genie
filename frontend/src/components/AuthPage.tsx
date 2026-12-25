@@ -1,10 +1,10 @@
 import { type FormEvent, useState } from "react";
 
-import { ApiError, login, signup } from "../api";
-import hero from "../assets/food/hero.webp";
+import { ApiError, login } from "../api";
+import { FoodVideo } from "./FoodVideo";
 import { Logo } from "./Icon";
-import { NO_PREFERENCES, PreferenceFields } from "./PreferenceFields";
-import type { Preferences } from "../types";
+import { PasswordField } from "./PasswordField";
+import { SignUp } from "./SignUp";
 
 interface Props {
   notice: string;
@@ -15,7 +15,6 @@ export function AuthPage({ notice, onSignIn }: Props) {
   const [isNew, setIsNew] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [preferences, setPreferences] = useState<Preferences>(NO_PREFERENCES);
   const [error, setError] = useState(notice);
   const [busy, setBusy] = useState(false);
   const [forgot, setForgot] = useState(false);
@@ -25,10 +24,7 @@ export function AuthPage({ notice, onSignIn }: Props) {
     setBusy(true);
     setError("");
     try {
-      const { token } = isNew
-        ? await signup({ email, password, ...preferences })
-        : await login(email, password);
-      onSignIn(token);
+      onSignIn((await login(email, password)).token);
     } catch (problem) {
       if (!(problem instanceof ApiError)) throw problem;
       setError(problem.message);
@@ -39,12 +35,7 @@ export function AuthPage({ notice, onSignIn }: Props) {
   return (
     <main className="auth">
       <section className="auth-pitch">
-        <div className="auth-photo">
-          <img src={hero} alt="" />
-          <span className="steam" />
-          <span className="steam" />
-          <span className="steam" />
-        </div>
+        <FoodVideo />
         <p className="brand">
           <Logo />
         </p>
@@ -56,66 +47,52 @@ export function AuthPage({ notice, onSignIn }: Props) {
           </p>
         </div>
       </section>
-      <form className="auth-form" onSubmit={submit}>
-        <header>
-          <h2>{isNew ? "Create your account" : "Log in"}</h2>
-          <p>
-            {isNew
-              ? "Genie only adds dishes that fit what you tell us here."
-              : "Pick up where your tiffin left off."}
-          </p>
-        </header>
-        {error && (
-          <p className="form-error" role="alert">
-            {error}
-          </p>
-        )}
-        <label className="field">
-          Email
-          <input
-            type="email"
-            required
-            autoComplete="email"
-            placeholder="ananya@example.com"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <div className="password">
-          <label className="field">
-            Password
-            <input
-              type="password"
-              required
-              minLength={isNew ? 8 : undefined}
-              maxLength={128}
-              placeholder={isNew ? "Choose a password" : "Enter your password"}
-              autoComplete={isNew ? "new-password" : "current-password"}
-              aria-describedby={isNew ? "password-hint" : undefined}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-            />
-          </label>
-          {!isNew && (
-            <button type="button" className="forgot" onClick={() => setForgot(true)}>
-              Forgot password?
+      <div className="auth-form">
+        {isNew ? (
+          <SignUp email={email} onEmail={setEmail} onSignIn={onSignIn} />
+        ) : (
+          <form onSubmit={submit}>
+            <header>
+              <h2>Log in</h2>
+              <p>Pick up where your tiffin left off.</p>
+            </header>
+            {error && (
+              <p className="form-error" role="alert">
+                {error}
+              </p>
+            )}
+            <label className="field">
+              Email
+              <input
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="ananya@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </label>
+            <div className="login-password">
+              <PasswordField
+                placeholder="Enter your password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button type="button" className="forgot" onClick={() => setForgot(true)}>
+                Forgot password?
+              </button>
+            </div>
+            {forgot && (
+              <p className="hint" role="status">
+                Password reset isn’t available yet. You can create a new account instead.
+              </p>
+            )}
+            <button className="button-primary" disabled={busy}>
+              Log in to Genie
             </button>
-          )}
-        </div>
-        {forgot && !isNew && (
-          <p className="hint" role="status">
-            Password reset isn’t available yet. You can create a new account instead.
-          </p>
+          </form>
         )}
-        {isNew && (
-          <p className="hint" id="password-hint">
-            At least 8 characters.
-          </p>
-        )}
-        {isNew && <PreferenceFields value={preferences} onChange={setPreferences} />}
-        <button className="button-primary" disabled={busy}>
-          {isNew ? "Create account" : "Log in to Genie"}
-        </button>
         <p className="auth-switch">
           {isNew ? "Already have an account? " : "New to Twiggy? "}
           <button
@@ -130,7 +107,7 @@ export function AuthPage({ notice, onSignIn }: Props) {
             {isNew ? "Log in" : "Create an account"}
           </button>
         </p>
-      </form>
+      </div>
     </main>
   );
 }

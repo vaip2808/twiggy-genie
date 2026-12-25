@@ -1,4 +1,5 @@
 import tiffin from "../assets/tiffin.webp";
+import { dishPhoto } from "../dishes";
 import { rupees } from "../format";
 import type { Cart } from "../types";
 import { Icon } from "./Icon";
@@ -48,6 +49,9 @@ export function Tiffin({ cart, disabled, onQuantity, onAsk }: Props) {
         <ul>
           {items.map((item) => (
             <li key={item.dish_id} data-dish={item.dish_id} className="tier tier-full">
+              {dishPhoto(item.name) && (
+                <img src={dishPhoto(item.name)} width={480} height={480} alt="" />
+              )}
               <span className="tier-name">{item.name}</span>
               <span className="tier-price">{rupees(item.line_total)}</span>
               <Stepper

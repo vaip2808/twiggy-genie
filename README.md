@@ -381,16 +381,30 @@ and the script isn't in this repository.
 
 The food photos in [frontend/src/assets/food](frontend/src/assets/food) are from Unsplash,
 under the [Unsplash License](https://unsplash.com/license), cropped and shrunk. Each one stands
-for a kind of food. The dataset has no dish photos, so none of them shows a dish you can order.
+for a kind of food.
 
 | Photo | Photographer |
 |---|---|
-| [Front page](https://unsplash.com/photos/vgTntT8PmIM), [North Indian](https://unsplash.com/photos/gml9g1kRQcM) | [@mekalluakella](https://unsplash.com/@mekalluakella) |
+| [North Indian](https://unsplash.com/photos/gml9g1kRQcM) | [@mekalluakella](https://unsplash.com/@mekalluakella) |
 | [South Indian](https://unsplash.com/photos/VIqcVqZ1uxM), [Chinese](https://unsplash.com/photos/_2N4aKtju_w), [Street Food](https://unsplash.com/photos/vG4rWkykIyk) | [@zoshuacolah](https://unsplash.com/@zoshuacolah) |
 | [Biryani](https://unsplash.com/photos/3tpobXvtAEw) | [@rashpalsingh](https://unsplash.com/@rashpalsingh) |
 | [Healthy](https://unsplash.com/photos/b3lTBj5ZPH4) | [@foodistika](https://unsplash.com/@foodistika) |
 | [Seafood](https://unsplash.com/photos/Lsiv0oAIfFk) | [@thedrunknerd](https://unsplash.com/@thedrunknerd) |
 | [Desserts](https://unsplash.com/photos/uwu2ZLDmX8k) | [@magictype](https://unsplash.com/@magictype) |
+
+The dataset has no dish photos, so each of its 46 kinds of dish has one in
+[frontend/src/assets/dishes](frontend/src/assets/dishes). It shows the kind of dish, not the
+exact plate. Rasmalai, Sprouts Chaat, Chole Bhature and Paneer Tikka Salad are only close
+matches. They are from Pexels, under
+the [Pexels License](https://www.pexels.com/license/), cropped and shrunk:
+
+[Mysore masala dosa](https://www.pexels.com/photo/28107046/), [Masala dosa](https://www.pexels.com/photo/12392915/), [Chettinad chicken](https://www.pexels.com/photo/29684985/), [Rava upma](https://www.pexels.com/photo/20408455/), [Idli sambar](https://www.pexels.com/photo/31199041/), [Medu vada](https://www.pexels.com/photo/37421009/), [Lemon rice](https://www.pexels.com/photo/4595316/), [Veg manchurian](https://www.pexels.com/photo/29631489/), [Kung pao chicken](https://www.pexels.com/photo/30604610/), [Chilli paneer](https://www.pexels.com/photo/29631468/), [Schezwan fried rice](https://www.pexels.com/photo/35071826/), [Egg fried rice](https://www.pexels.com/photo/32845321/), [Veg hakka noodles](https://www.pexels.com/photo/2764905/), [Paneer biryani](https://www.pexels.com/photo/9609859/), [Egg biryani](https://www.pexels.com/photo/35071825/), [Veg dum biryani](https://www.pexels.com/photo/7593267/), [Mutton biryani](https://www.pexels.com/photo/9609856/), [Hyderabadi chicken biryani](https://www.pexels.com/photo/16020573/), [Pav bhaji](https://www.pexels.com/photo/5410400/), [Vada pav](https://www.pexels.com/photo/34682732/), [Pani puri](https://www.pexels.com/photo/13063312/), [Dabeli](https://www.pexels.com/photo/10675801/), [Bhel puri](https://www.pexels.com/photo/35213277/), [Chicken kathi roll](https://www.pexels.com/photo/39994554/), [Sprouts chaat](https://www.pexels.com/photo/14637615/), [Paneer tikka salad](https://www.pexels.com/photo/33430556/), [Millet khichdi](https://www.pexels.com/photo/6363499/), [Grilled chicken bowl](https://www.pexels.com/photo/28173586/), [Quinoa salad](https://www.pexels.com/photo/36143709/), [Rasmalai](https://www.pexels.com/photo/33430555/), [Fruit custard](https://www.pexels.com/photo/40288986/), [Peanut chikki](https://www.pexels.com/photo/14513406/), [Gulab jamun](https://www.pexels.com/photo/15014918/), [Chocolate brownie](https://www.pexels.com/photo/5773862/), [Jeera rice](https://www.pexels.com/photo/28674713/), [Chole bhature](https://www.pexels.com/photo/11818239/), [Dal makhani](https://www.pexels.com/photo/37182513/), [Aloo paratha](https://www.pexels.com/photo/33428723/), [Rogan josh](https://www.pexels.com/photo/30203309/), [Butter chicken](https://www.pexels.com/photo/37295815/), [Paneer butter masala](https://www.pexels.com/photo/11188417/), [Kadai paneer](https://www.pexels.com/photo/30858402/), [Veg thali](https://www.pexels.com/photo/7804406/), [Fish fry](https://www.pexels.com/photo/35267272/), [Crab masala](https://www.pexels.com/photo/20943890/), [Prawn curry](https://www.pexels.com/photo/14537692/).
+
+The login video is cut from four Pexels clips:
+[dosa](https://www.pexels.com/video/dosa-preparation-on-hot-griddle-36747875/),
+[paratha](https://www.pexels.com/video/delicious-homemade-paratha-cooking-on-tawa-35161739/),
+[curry](https://www.pexels.com/video/delicious-indian-curry-in-traditional-dish-40319798/) and
+[chicken curry](https://www.pexels.com/video/close-up-of-cooking-a-delicious-food-4661944/).
 
 ## Deploying
 

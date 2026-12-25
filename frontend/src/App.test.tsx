@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { App } from "./App";
 import { CuisinePicture } from "./components/Pictures";
+import dishes from "../../data/dishes.json";
+import { dishPhoto, featured } from "./dishes";
 import { FOOD } from "./food";
 import type {
   Cart,
@@ -274,12 +276,18 @@ test("signing up sends the diet and allergies the user chose", async () => {
   const user = userEvent.setup();
   render(<App />);
   await user.click(screen.getByRole("button", { name: "Create an account" }));
-  for (const radio of screen.getAllByRole<HTMLInputElement>("radio"))
-    expect(radio.checked).toBe(false); // nothing is guessed
   await user.type(screen.getByLabelText("Email"), "a@example.com");
   await user.type(screen.getByLabelText("Password"), "long enough");
+  const next = () => user.click(screen.getByRole("button", { name: "Continue" }));
+  await next();
+  for (const radio of screen.getAllByRole<HTMLInputElement>("radio"))
+    expect(radio.checked).toBe(false); // nothing is guessed
+  await next();
+  expect(screen.queryByLabelText("City")).toBeNull(); // a diet is needed first
   await user.click(screen.getByLabelText("Jain"));
   await user.click(screen.getByLabelText("Tree nuts"));
+  await next();
+  expect(sent("/auth/signup")).toHaveLength(0); // only at the end
   await user.selectOptions(screen.getByLabelText("City"), "Pune");
   await user.type(screen.getByLabelText("Delivery address"), "4 FC Road");
   await user.click(screen.getByRole("button", { name: "Create account" }));
@@ -294,6 +302,69 @@ test("signing up sends the diet and allergies the user chose", async () => {
     budget: null,
   });
   expect(localStorage.getItem("twiggy-token")).toBe("new");
+});
+
+test("going back keeps the answers, and a taken email is asked for again", async () => {
+  localStorage.clear();
+  const taken = "An account with this email already exists.";
+  server.answers["POST /auth/signup"] = () => fail(409, "conflict", taken);
+  const user = userEvent.setup();
+  render(<App />);
+  const press = (name: string) => user.click(screen.getByRole("button", { name }));
+  await press("Create an account");
+  await user.type(screen.getByLabelText("Email"), "a@example.com");
+  await user.type(screen.getByLabelText("Password"), "long enough");
+  await press("Show password");
+  expect(screen.getByLabelText("Password")).toHaveProperty("type", "text");
+  await press("Continue");
+  expect(document.activeElement?.textContent).toBe("What do you eat?");
+  await user.click(screen.getByLabelText("Veg"));
+  await press("Back");
+  expect(screen.getByLabelText("Password")).toHaveProperty("value", "long enough");
+  await press("Continue");
+  expect(screen.getByLabelText("Veg")).toHaveProperty("checked", true);
+  await press("Continue");
+  await user.selectOptions(screen.getByLabelText("City"), "Pune");
+  await user.type(screen.getByLabelText("Delivery address"), "4 FC Road");
+  await press("Create account");
+  expect((await screen.findByRole("alert")).textContent).toBe(taken);
+  expect(screen.getByLabelText("Email")).toHaveProperty("value", "a@example.com");
+});
+
+test.each([
+  [false, true],
+  [true, false],
+])("less movement: %s, so the login video starts by itself: %s", (less, starts) => {
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", () => ({ matches: less }));
+  render(<App />);
+  expect(document.querySelector("video")!.autoplay).toBe(starts);
+  expect(document.querySelector("video")!.muted).toBe(true);
+  expect(screen.getByRole("button", { name: "Play video" })).toBeTruthy();
+});
+
+test("every kind of dish in the dataset has its own photo", () => {
+  const photos = [...new Set(dishes.map((dish) => dish.name))].map(dishPhoto);
+  expect(photos).not.toContain(undefined);
+  expect(new Set(photos).size).toBe(46);
+});
+
+test("cards in a row feature different dishes when they can", () => {
+  const dish = (id: string, name: string) => ({ ...dosaCorner.top_dishes[0]!, id, name });
+  const place = (id: string, ...names: string[]) => ({
+    ...{ ...dosaCorner, id, top_dishes: names.map((name) => dish(id + name, name)) },
+  });
+  const cards = featured([
+    place("A", "Dabeli (Large)", "Pav Bhaji"),
+    place("B", "Dabeli", "Pav Bhaji (Combo)"),
+    place("C", "Dabeli"),
+  ]);
+  expect(cards.map((card) => card.dishes[0]!.name)).toEqual([
+    "Dabeli (Large)",
+    "Pav Bhaji (Combo)",
+    "Dabeli",
+  ]);
+  expect(cards[1]!.dishes).toHaveLength(2); // none is lost
 });
 
 test("a wrong password shows the server's message", async () => {

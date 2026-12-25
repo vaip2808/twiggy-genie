@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 
+import { dishPhoto, type Featured, featured } from "../dishes";
 import { flyToTiffin } from "../flight";
-import { FOOD } from "../food";
 import { rupees } from "../format";
 import type { useSession } from "../session";
 import { ALLERGENS, type Cart, type DishHit, type RestaurantHit } from "../types";
@@ -20,35 +20,34 @@ export function RestaurantCards({ restaurants, ...rest }: Props) {
   return (
     <section className="places" aria-label="Places Genie found">
       <ul>
-        {restaurants.map((restaurant, i) => (
-          <RestaurantCard key={restaurant.id} restaurant={restaurant} turn={i * 50} {...rest} />
+        {featured(restaurants).map((place) => (
+          <RestaurantCard key={place.restaurant.id} place={place} {...rest} />
         ))}
       </ul>
-      <p className="hint">Photos show the kind of food, not the exact dish.</p>
+      <p className="hint">Photos show the kind of dish, not the exact plate you’ll get.</p>
     </section>
   );
 }
 
 interface CardProps extends Omit<Props, "restaurants"> {
-  restaurant: RestaurantHit;
-  /** Degrees, so that cards with the same photo don't look the same. */
-  turn: number;
+  place: Featured;
 }
 
-function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps) {
+function RestaurantCard({ place, cart, disabled, actions }: CardProps) {
+  const { restaurant, dishes, photo } = place;
   const [adding, setAdding] = useState(false);
   const [switchFor, setSwitchFor] = useState<DishHit | null>(null);
-  const photo = FOOD.get(restaurant.cuisine)?.photo;
   const other = cart?.restaurant && cart.restaurant.id !== restaurant.id && cart.restaurant;
   const locked = disabled || adding;
 
-  const plate = useRef<HTMLImageElement>(null);
+  const photos = useRef(new Map<string, HTMLImageElement | null>());
   const added = useRef<string | null>(null); // takes off once the server has accepted it
   useLayoutEffect(() => {
     const dishId = added.current;
     if (!dishId || !cart?.items.some((item) => item.dish_id === dishId)) return;
     added.current = null;
-    if (plate.current) flyToTiffin(plate.current, dishId);
+    const plate = photos.current.get(dishId);
+    if (plate) flyToTiffin(plate, dishId);
   }, [cart]);
 
   function add(dishId: string, work: (dishId: string) => Promise<void>) {
@@ -66,20 +65,8 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
   return (
     <li className="place">
       <header>
-        {photo && (
-          <img
-            ref={plate}
-            src={photo}
-            width={320}
-            height={320}
-            alt=""
-            style={{ transform: `rotate(${turn}deg)` }}
-          />
-        )}
-        <div>
-          <h3>{restaurant.name}</h3>
-          <p>{restaurant.cuisine}</p>
-        </div>
+        <h3>{restaurant.name}</h3>
+        <p>{restaurant.cuisine}</p>
       </header>
       <ul className="place-facts">
         <li>
@@ -92,10 +79,18 @@ function RestaurantCard({ restaurant, turn, cart, disabled, actions }: CardProps
         <li>from {rupees(restaurant.lowest_price)}</li>
       </ul>
       <ul className="place-dishes">
-        {restaurant.top_dishes.map((dish) => {
+        {dishes.map((dish, i) => {
           const inCart = cart?.items.find((item) => item.dish_id === dish.id);
           return (
-            <li key={dish.id}>
+            <li key={dish.id} className={i === 0 ? "featured" : undefined}>
+              <img
+                ref={(image) => void photos.current.set(dish.id, image)}
+                src={i === 0 ? photo : dishPhoto(dish.name)}
+                width={480}
+                height={480}
+                loading="lazy"
+                alt=""
+              />
               <div>
                 <strong>{dish.name}</strong>
                 <span>

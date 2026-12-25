@@ -273,74 +273,51 @@ legend {
   font-weight: 500;
   letter-spacing: 0;
 }
-/* The food fills the panel, and the red above it keeps the words readable. */
-.auth-pitch .auth-photo {
+/* The cooking fills the panel, and the red above it keeps the words readable. */
+.auth-pitch .auth-video {
   position: absolute;
   inset: 0;
   max-width: none;
 }
-.auth-photo::after {
+.auth-video::after {
   content: "";
   position: absolute;
   inset: 0;
   background: linear-gradient(
     rgb(92 22 11 / 0.96),
-    rgb(110 28 15 / 0.82) 38%,
-    rgb(110 28 15 / 0) 72%
+    rgb(100 25 13 / 0.9) 42%,
+    rgb(110 28 15 / 0) 76%
   );
 }
-.auth-photo img {
+.auth-video video {
   display: block;
   width: 100%;
   height: 100%;
   object-fit: cover;
-  object-position: 50% 100%;
-  transform-origin: 50% 80%;
-  animation: approach 24s ease-in-out infinite alternate;
 }
-@keyframes approach {
-  to {
-    transform: scale(1.1);
-  }
-}
-.steam {
+.auth-video button {
   position: absolute;
   z-index: 1;
-  left: 46%;
-  top: 38%;
-  width: 11%;
-  height: 34%;
-  border-radius: 50%;
-  background: linear-gradient(to top, transparent, var(--white), transparent);
-  filter: blur(14px);
-  opacity: 0;
-  animation: steam 5s ease-in-out infinite;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  min-height: 2.75rem;
+  padding: 0 1.125rem;
+  border: 0;
+  border-radius: 0.75rem;
+  background: rgb(60 17 10 / 0.75);
+  color: var(--white);
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
-.steam:nth-of-type(2) {
-  left: 62%;
-  animation-delay: 1.6s;
+.auth-video button:hover {
+  background: rgb(60 17 10 / 0.95);
 }
-.steam:nth-of-type(3) {
-  left: 30%;
-  animation-delay: 3.1s;
-}
-@keyframes steam {
-  from {
-    transform: translate(0, 45%) scaleX(0.6);
-    opacity: 0;
-  }
-  45% {
-    transform: translate(22%, 5%) scaleX(1);
-    opacity: 0.55;
-  }
-  to {
-    transform: translate(-25%, -45%) scaleX(1.7);
-    opacity: 0;
-  }
-}
-.auth-form {
+.auth-form form,
+.signup-fields {
   display: grid;
   gap: 1.25rem;
+}
+.auth-form {
   align-self: center;
   justify-self: center;
   width: calc(100% - 3rem);
@@ -362,8 +339,28 @@ legend {
   font: 400 3.125rem/1.1 var(--display);
   letter-spacing: -0.02em;
 }
-.password {
+.password,
+.login-password {
   position: relative;
+}
+.password input {
+  padding-right: 5rem;
+}
+.show-password {
+  position: absolute;
+  right: 0.375rem;
+  bottom: 0.34375rem;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 0;
+  border-radius: 0.6875rem;
+  background: none;
+  color: var(--red);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+.show-password:hover {
+  background: var(--sand);
 }
 .forgot {
   position: absolute;
@@ -380,14 +377,14 @@ legend {
   text-decoration: underline;
   text-underline-offset: 0.2em;
 }
-.auth-form > .hint {
+.auth-form .password + .hint {
   margin-top: -0.875rem;
 }
 .auth-form .button-primary {
   min-height: 3.75rem;
 }
 .auth-switch {
-  margin-top: 0.625rem;
+  margin-top: 1.75rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
@@ -395,6 +392,105 @@ legend {
 }
 .auth-switch .button-link {
   padding-block: 0;
+}
+
+/* Creating an account, a step at a time */
+.signup-steps {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0.5rem;
+  margin-bottom: 0.625rem;
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.signup-steps li::before {
+  content: "";
+  display: block;
+  height: 0.375rem;
+  margin-bottom: 0.5rem;
+  border-radius: 1rem;
+  background: linear-gradient(var(--red), var(--red)) no-repeat var(--line);
+  background-size: 0 100%;
+  transition: background-size 0.4s ease-out;
+}
+.signup-steps .reached::before {
+  background-size: 100% 100%;
+}
+.signup-steps [aria-current] {
+  color: var(--ink);
+  font-weight: 600;
+}
+.signup h2:focus {
+  outline: none;
+}
+.diet-cards {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+.diet-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: 0.125rem 0.5rem;
+  padding: 0 0.875rem 0.75rem;
+  border: 2px solid var(--line);
+  border-radius: 1rem;
+  overflow: hidden;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.diet-card img {
+  grid-column: 1 / -1;
+  width: calc(100% + 1.75rem);
+  max-width: none;
+  height: 7rem;
+  margin: 0 -0.875rem 0.625rem;
+  object-fit: cover;
+}
+.diet-card strong {
+  font-weight: 600;
+}
+.diet-card small {
+  grid-column: 1 / -1;
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+}
+.diet-card input {
+  position: absolute;
+  top: 0.625rem;
+  right: 0.625rem;
+  width: 1.5rem;
+  height: 1.5rem;
+  margin: 0;
+  accent-color: var(--red);
+}
+.diet-card:hover {
+  border-color: var(--line-dark);
+}
+.diet-card:has(input:checked) {
+  border-color: var(--red);
+  background: #fbefec;
+}
+.diet-card:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.signup-actions {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 0.375rem;
+}
+.signup-actions .button-primary {
+  flex: 1;
+}
+.button-back {
+  padding: 0 1.5rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 0.9375rem;
+  background: var(--white);
+  font-weight: 600;
 }
 
 /* Signed in */
@@ -813,6 +909,7 @@ legend {
   position: fixed;
   z-index: 9;
   border-radius: 50%;
+  object-fit: cover;
   box-shadow: 0 1rem 1.5rem rgb(92 22 11 / 0.25);
   pointer-events: none;
 }
@@ -831,22 +928,11 @@ legend {
 }
 .place {
   display: flex;
-  flex: 0 0 min(18.5rem, 86%);
+  flex: 0 0 min(20rem, 86%);
   flex-direction: column;
   gap: 0.875rem;
   padding: 1.125rem;
   scroll-snap-align: start;
-}
-.place header {
-  display: flex;
-  align-items: center;
-  gap: 0.875rem;
-}
-.place header img {
-  flex: none;
-  width: 5.25rem;
-  height: 5.25rem;
-  border-radius: 50%;
 }
 .place h3 {
   font: 400 1.625rem/1.1 var(--display);
@@ -886,7 +972,27 @@ legend {
 .place-dishes > li + li {
   border-top: 1px solid var(--line);
 }
+.place-dishes img {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
+}
+/* The first dish has the large photo, across the whole card. */
+.place-dishes .featured {
+  flex-wrap: wrap;
+  padding-top: 0;
+}
+.featured img {
+  width: calc(100% + 2.25rem);
+  max-width: none;
+  height: 10rem;
+  margin: 0 -1.125rem;
+  border-radius: 0;
+}
 .place-dishes div {
+  flex: 1;
   display: grid;
   min-width: 0;
   line-height: 1.35;
@@ -902,6 +1008,16 @@ legend {
 .place-dishes .stepper {
   flex: none;
   justify-self: end;
+}
+/* Below the name, which would be squeezed beside it */
+.place-dishes li:not(.featured):has(.stepper) {
+  flex-wrap: wrap;
+}
+.place-dishes li:not(.featured) .stepper {
+  margin-left: 4.25rem;
+}
+.place-dishes li:not(.featured):has(.stepper) div:not(.stepper) {
+  flex-basis: calc(100% - 4.25rem);
 }
 .place-dishes .stepper output {
   min-width: 1.75rem;
@@ -1097,6 +1213,16 @@ button.tier:hover {
   75% {
     transform: translateY(-0.375rem);
   }
+}
+.tier-full:has(img) {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.tier-full img {
+  grid-row: span 2;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 0.75rem;
+  object-fit: cover;
 }
 .tier-name {
   font-weight: 600;
@@ -1305,20 +1431,17 @@ button.tier:hover {
 
 /* Phones and short screens: the food starts below the words. */
 @media (max-width: 56rem), (max-height: 48rem) {
-  .auth-photo img {
+  .auth-video video {
     position: absolute;
     bottom: 0;
     height: 56%;
   }
-  .auth-photo::after {
+  .auth-video::after {
     background: linear-gradient(
       rgb(92 22 11) 45%,
       rgb(92 22 11 / 0.75) 58%,
       rgb(92 22 11 / 0) 82%
     );
-  }
-  .steam {
-    top: 58%;
   }
 }
 
@@ -1344,6 +1467,13 @@ button.tier:hover {
   }
   .auth-form {
     align-self: start;
+  }
+  /* The steps need the room more than the food does. */
+  .auth:has(.signup) .auth-pitch {
+    min-height: 15rem;
+  }
+  .auth:has(.signup) .auth-promise {
+    display: none;
   }
   .top {
     gap: 0.75rem;
