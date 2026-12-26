@@ -229,6 +229,7 @@ class Order(Base):
     eta_minutes: Mapped[int]
     placed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
+    restaurant: Mapped["Restaurant"] = relationship()
     items: Mapped[list["OrderItem"]] = relationship(order_by="OrderItem.dish_id")
     events: Mapped[list["OrderEvent"]] = relationship(
         order_by="OrderEvent.at", cascade="all, delete-orphan"

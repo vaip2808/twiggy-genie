@@ -271,6 +271,12 @@ class PlaceOrderIn(_Input):
     )
 
 
+class OrderAgainIn(_Input):
+    replace_cart: bool = Field(
+        default=False, description="Empty the cart first, if it has dishes in it"
+    )
+
+
 class OrderEventOut(BaseModel):
     status: OrderStatus
     at: datetime
@@ -281,6 +287,7 @@ class OrderOut(BaseModel):
     status: OrderStatus
     restaurant_id: str
     restaurant_name: str
+    cuisine: str
     items: list[LineItem]
     total: int
     address: str

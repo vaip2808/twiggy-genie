@@ -28,6 +28,7 @@ from app.models import (
 )
 from app.schemas import (
     CartLine,
+    CartOut,
     LineItem,
     OrderEventOut,
     OrderOut,
@@ -35,7 +36,7 @@ from app.schemas import (
     PreviewOut,
     UsualOut,
 )
-from app.services.cart import cart_eta, cart_total, check_can_order
+from app.services.cart import cart_eta, cart_total, check_can_order, fill_cart
 from app.services.catalog import restaurant_out
 from app.services.confirmations import cancel_open_confirmations, lock_user
 from app.services.dietary import blocked_reasons
@@ -275,6 +276,7 @@ def _order_out(order: Order, now: datetime) -> OrderOut:
         status=status,
         restaurant_id=order.restaurant_id,
         restaurant_name=order.restaurant_name,
+        cuisine=order.restaurant.cuisine,
         items=[_line(i.dish_id, i.name, i.price, i.quantity) for i in order.items],
         total=order.total,
         address=order.address,
@@ -315,7 +317,11 @@ def list_orders(
     orders = db.scalars(
         select(Order)
         .where(mine)
-        .options(selectinload(Order.items), selectinload(Order.events))
+        .options(
+            selectinload(Order.items),
+            selectinload(Order.events),
+            selectinload(Order.restaurant),
+        )
         .order_by(Order.placed_at.desc(), Order.id)
         .limit(limit)
         .offset(offset)
@@ -326,6 +332,15 @@ def list_orders(
         offset=offset,
         orders=[_order_out(o, now) for o in orders],
     )
+
+
+def order_again(
+    db: Session, user: User, order_id: uuid.UUID, replace_cart: bool, now: datetime
+) -> CartOut:
+    """Only fills the cart, at today's prices. It still needs a preview and a yes."""
+    order = _own_order(db, user, order_id)
+    wanted = {i.dish_id: i.quantity for i in order.items}
+    return fill_cart(db, user, wanted, replace_cart, now)
 
 
 def usual_order(db: Session, user: User, now: datetime) -> UsualOut:

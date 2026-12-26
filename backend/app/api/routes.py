@@ -13,6 +13,7 @@ from app.schemas import (
     EvalProfileIn,
     LoginIn,
     MenuOut,
+    OrderAgainIn,
     OrderOut,
     OrdersOut,
     PlaceOrderIn,
@@ -178,6 +179,13 @@ def usual_order(user: CurrentUser, db: Db, now: Now) -> UsualOut:
 @router.get("/orders/{order_id}", tags=["orders"])
 def track_order(order_id: uuid.UUID, user: CurrentUser, db: Db, now: Now) -> OrderOut:
     return orders.track_order(db, user, order_id, now)
+
+
+@router.post("/orders/{order_id}/again", tags=["orders"])
+def order_again(
+    order_id: uuid.UUID, data: OrderAgainIn, user: CurrentUser, db: Db, now: Now
+) -> CartOut:
+    return orders.order_again(db, user, order_id, data.replace_cart, now)
 
 
 @router.post("/orders/{order_id}/cancel", tags=["orders"])

@@ -123,6 +123,7 @@ Everything except signup, login and the test token needs `Authorization: Bearer 
 | `GET /api/orders`, `GET /api/orders/{id}` | Order history and tracking |
 | `GET /api/orders/usual` | What you order most, checked against today's prices, hours and your profile |
 | `GET /api/orders/{id}/events` | Live tracking: each new status is pushed as a server-sent event |
+| `POST /api/orders/{id}/again` | Put a past order in the cart, at today's prices. `replace_cart` empties the cart first |
 | `POST /api/orders/{id}/cancel` | Cancel, before preparation starts |
 
 Errors look like `{"error": {"code": "dish_blocked", "message": "..."}}`. The codes are
@@ -238,8 +239,13 @@ happens, while a reply is checked whole and then sent a few words at a time.
 and "my usual" works in any message. It is the basket you repeat most at the restaurant in
 your city that you use most. Cancelled orders don't count. It still needs a preview and a yes.
 
-**Live tracking.** While an order is on its way, each new status appears in the chat. If the
-connection drops, the page checks the order once and reconnects.
+**Live tracking.** While an order is on its way, the server pushes each new status to an order
+card in the chat, with the time of every step and the expected arrival. If the connection
+drops, the page checks the order once and reconnects.
+
+**Past orders.** The profile page lists every order. "Order again" fills the cart only if every
+dish still fits your diet and allergies and the restaurant is open; otherwise it says why and
+changes nothing. It asks before replacing a cart, and still needs a preview and a yes.
 
 **Voice.** The microphone button takes English or Hindi and sends when you stop talking.
 Genie reads the reply aloud, unless you turn that off. A spoken yes goes through the same

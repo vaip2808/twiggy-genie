@@ -111,6 +111,28 @@ def add_item(
     return _save(db, user, now)
 
 
+def fill_cart(
+    db: Session, user: User, wanted: dict[str, int], replace: bool, now: datetime
+) -> CartOut:
+    """Put a whole order in the cart, or nothing if any dish can't be ordered now."""
+    lock_user(db, user)
+    dishes = [db.get(Dish, dish_id) for dish_id in wanted]
+    restaurant = dishes[0].restaurant
+    check_can_order(user, restaurant, dishes, now)
+    cart = db.get(Cart, user.id)
+    if cart is not None:
+        if not replace:
+            raise Conflict(
+                f"Your cart has dishes from {cart.restaurant.name}.",
+                code="cart_not_empty",
+            )
+        db.delete(cart)
+        db.flush()
+    items = [CartItem(dish_id=d, quantity=quantity) for d, quantity in wanted.items()]
+    db.add(Cart(user_id=user.id, restaurant_id=restaurant.id, items=items))
+    return _save(db, user, now)
+
+
 def same_kind_in_cart(db: Session, user_id, dish_id: str) -> list[tuple[str, str, int]]:
     """(id, name, quantity) of this dish and its other sizes already in the cart."""
     dish, cart = db.get(Dish, dish_id), db.get(Cart, user_id)
