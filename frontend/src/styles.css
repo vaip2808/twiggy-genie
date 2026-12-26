@@ -234,7 +234,7 @@ legend {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-/* Log in and sign up: the food fills the screen, and the form sits low in the middle. */
+/* Log in and sign up: the food fills the screen, and the form sits just below the middle. */
 .auth {
   --focus: var(--white);
   position: relative;
@@ -243,11 +243,19 @@ legend {
   flex-direction: column;
   align-items: center;
   min-height: 100dvh;
-  padding: 1.5rem 1.5rem clamp(1.5rem, 6vh, 4rem);
+  padding: 1.5rem;
   color: var(--white);
 }
+/* Spare height goes mostly below the form, which keeps it near the middle. */
 .auth > .brand {
+  flex: 1 0 auto;
   align-self: flex-start;
+  align-items: flex-start;
+  line-height: 2.75rem;
+}
+.auth::after {
+  content: "";
+  flex: 3;
 }
 .auth > .brand .logo-tile {
   background: rgb(255 255 255 / 0.2);
@@ -255,8 +263,7 @@ legend {
 .auth-message {
   display: grid;
   gap: 0.5rem;
-  margin: auto 0 1.5rem;
-  padding-top: 1.5rem;
+  margin: 0.5rem 0 1.5rem;
   text-align: center;
   text-wrap: balance;
 }
@@ -311,15 +318,21 @@ legend {
   display: grid;
   gap: 1.25rem;
 }
+/* Tinted glass: a little of the video's colour comes through. Links are darker to stay readable. */
 .auth-form {
-  --focus: var(--orange);
+  --focus: var(--orange-dark);
   width: 100%;
   max-width: 28rem;
   padding: clamp(1.25rem, 2.5vw, 2rem);
   border-radius: var(--round);
-  background: var(--white);
+  border: 1px solid rgb(255 255 255 / 0.45);
+  background: rgb(255 241 226 / 0.8);
+  backdrop-filter: blur(1.5rem) saturate(1.6);
   color: var(--ink);
   box-shadow: 0 1rem 3rem rgb(40 18 8 / 0.35);
+}
+.auth-form :is(.forgot, .button-link) {
+  color: var(--orange-dark);
 }
 .auth-form:has(.signup) {
   max-width: 35rem;
@@ -381,7 +394,7 @@ legend {
 .auth-switch {
   margin-top: 1.25rem;
   padding-top: 1rem;
-  border-top: 1px solid var(--line);
+  border-top: 1px solid rgb(40 18 8 / 0.15);
   color: var(--ink-soft);
   text-align: center;
 }
@@ -2200,7 +2213,7 @@ button.tier:hover {
 }
 
 /* Phones and short screens: less to read, so the form fits. */
-@media (max-width: 40rem), (max-height: 48rem) {
+@media (max-width: 40rem), (max-height: 52rem) {
   .auth {
     padding: 1rem;
   }
@@ -2210,7 +2223,6 @@ button.tier:hover {
   }
   .auth-message {
     margin-bottom: 1rem;
-    padding-top: 1rem;
   }
   .auth-message h1 {
     font-size: 1.75rem;
