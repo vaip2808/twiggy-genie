@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from alembic import command
 from app.config import BACKEND_DIR
 from app.db import get_engine
+from scripts.demo import add_demo_users
 from scripts.seed import seed_if_empty
 
 
@@ -20,6 +21,7 @@ def main() -> None:
     command.upgrade(Config(BACKEND_DIR / "alembic.ini"), "head")
     with Session(get_engine()) as session, session.begin():
         seed_if_empty(session)
+        add_demo_users(session)
     port = int(os.environ.get("PORT", "8000"))
     uvicorn.run(
         "app.main:app",

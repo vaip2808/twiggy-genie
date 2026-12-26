@@ -1,4 +1,4 @@
-"""Load restaurants and dishes from data/. Safe to run repeatedly.
+"""Load restaurants and dishes from data/, and the demo logins. Safe to run repeatedly.
 
 Usage, from backend/:  python -m scripts.seed [--data-dir ../data]
 """
@@ -17,6 +17,7 @@ from app.db import get_engine
 from app.domain import ALLERGENS, CITY_CENTRES
 from app.models import Dish, Restaurant
 from app.services.hours import parse_hours
+from scripts.demo import add_demo_users
 
 DEFAULT_DATA_DIR = BACKEND_DIR.parent / "data"
 
@@ -97,6 +98,7 @@ def main() -> None:
     args = parser.parse_args()
     with Session(get_engine()) as session, session.begin():
         restaurants, dishes = seed(session, args.data_dir)
+        add_demo_users(session)
     print(f"Seeded {restaurants} restaurants and {dishes} dishes.")
 
 

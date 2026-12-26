@@ -3,10 +3,11 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from app.config import Settings, get_settings
+from app.config import BACKEND_DIR, Settings, get_settings
 from app.main import create_app
 from app.models import Dish
 from app.services import limits
+from scripts.demo import DEMO_USERS, add_demo_users
 from scripts.seed import seed_if_empty
 
 MCP = {
@@ -97,3 +98,23 @@ def test_the_dataset_is_loaded_only_once(db):
     db.query(Dish).delete()
     assert seed_if_empty(db) is True
     assert db.query(Dish).count() == 3000
+
+
+def test_demo_logins_work_and_are_restored_at_each_start(client, db):
+    for _ in range(2):
+        add_demo_users(db)
+        for demo in DEMO_USERS:
+            login = {"email": demo["email"], "password": demo["password"]}
+            token = client.post("/api/auth/login", json=login).json()["token"]
+            headers = {"Authorization": f"Bearer {token}"}
+            profile = client.get("/api/profile", headers=headers).json()
+            fields = ("email", "name", "city", "diet", "allergens", "budget")
+            assert {f: profile[f] for f in fields} == {f: demo[f] for f in fields}
+            change = {"diet": "jain", "city": "Pune", "budget": 1}
+            client.patch("/api/profile", json=change, headers=headers)
+
+
+def test_the_readme_lists_the_demo_logins():
+    readme = (BACKEND_DIR.parent / "README.md").read_text("utf-8")
+    for demo in DEMO_USERS:
+        assert demo["email"] in readme and f"`{demo['password']}`" in readme

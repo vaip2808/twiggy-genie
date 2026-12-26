@@ -13,6 +13,36 @@ that. Between 02:00 and 10:00 India time every restaurant is closed, so orders a
 
 [ARCHITECTURE.md](ARCHITECTURE.md) explains how it fits together and why.
 
+## Test logins
+
+| Email | Password | Profile |
+|---|---|---|
+| `demo-veg@example.com` | `twiggy-demo-veg` | Vegetarian, peanut allergy, Bengaluru, ₹500 budget |
+| `demo-nonveg@example.com` | `twiggy-demo-nonveg` | Non-veg, no allergies, Mumbai |
+
+They work on the live demo, and on your computer after the [setup](#setup). Everyone shares
+them, so carts, chats and orders are shared too: don't enter anything private. Their profiles
+are restored whenever the app starts. For an account of your own, sign up, or use a
+[test token](#get-a-test-token) for MCP.
+
+## Feature status
+
+| Feature | Status |
+|---|---|
+| **M1** Auth and profile | Done. No password reset or email verification |
+| **M2** Commerce API | Done |
+| **M3** MCP server | Done. Tried in Claude Desktop |
+| **M4** Genie agent | Done. "Something less spicy" can still pick a milder version of the same dish |
+| **M5** Guardrails in code | Done |
+| **M6** Evals | Done: [39 of 40 in the last run](#results), no rule violations |
+| **G1** Streaming with a tool trace | Done. After a refresh, old steps are shown in a shorter form |
+| **G2** Preference memory | Done, from past orders: "your usual" |
+| **G3** Live tracking in the chat | Done, for the newest order |
+| Bonus: voice | Done, in browsers that support it |
+| Bonus: Hinglish | Done, typed or spoken |
+| Bonus: group orders | Not built |
+| Bonus: time of day or weather | Not built. Only the greeting changes with the time |
+
 ## Stack
 
 FastAPI, SQLAlchemy, PostgreSQL, MCP Python SDK, Gemini, React + TypeScript
@@ -47,7 +77,7 @@ Commands are for PowerShell. On macOS or Linux, use `.venv/bin/` instead of
    Copy-Item .env.example .env
    ```
 
-4. Create the tables and load the dataset. The seed is safe to run again.
+4. Create the tables, and load the dataset and test logins. The seed is safe to run again.
 
    ```powershell
    .venv\Scripts\python -m alembic upgrade head
@@ -417,7 +447,8 @@ The login video is cut from four Pexels clips:
 ## Deploying
 
 The [Dockerfile](Dockerfile) puts the web app, API and MCP server behind one address. At
-startup it updates the tables and loads the dataset if the database is empty.
+startup it updates the tables, loads the dataset if the database is empty, and restores the
+test logins.
 
 1. Create a [Neon](https://neon.com) project in Singapore and copy its direct (not pooled)
    connection string.
@@ -425,4 +456,24 @@ startup it updates the tables and loads the dataset if the database is empty.
    [render.yaml](render.yaml) and asks for `DATABASE_URL` and `GEMINI_API_KEY`.
 
 Render's free servers sleep after 15 minutes without visitors and take about a minute to
-wake. `/health` is there for uptime checks, and doesn't touch the database.
+wake. An uptime monitor on the main address keeps them awake. `/health` also works for
+monitors that send GET requests. Neither touches the database.
+
+## AI usage log
+
+I directed this project: I set the rules, decided what to build, approved the plans, tried the
+results and asked for changes. I used Claude Code as my coding assistant. It drafted the plans
+and wrote the code, tests and documents from my direction.
+
+| Part | My role | How I used AI |
+|---|---|---|
+| Planning | Set the project rules, such as guardrails in code and one service layer. Approved the main plans | Drafting step-by-step plans |
+| Backend and MCP server | Decided what to build and in what order | Writing the API, rules, database and MCP tools |
+| Genie | Chose Gemini, on its free plan only | Writing the prompt, the tool loop and the checks around it |
+| Web app | Gave the design examples. Asked for the restaurant pages, food photos, profile, order history and login page, and refined them over many rounds | Writing the React code and styles, and finding stock photos and clips |
+| Fixing problems | Tried the app and reported what looked wrong or didn't work | Finding causes and writing fixes |
+| Testing | Tried voice, a phone and Claude Desktop | Writing and running the automated tests and evals, and [judging some eval answers](#how-far-to-trust-this) |
+| Deployment | Set up Render, Neon and the uptime monitor. Approved every push | Writing the Dockerfile and fixing failed deployments |
+
+The app itself uses Gemini to run Genie. The photos and video clips are real ones from
+[Unsplash and Pexels](#photos), not AI images.

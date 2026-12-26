@@ -90,7 +90,38 @@ instructions. `agent/private.py` checks each whole reply before it is shown: ten
 from the rules, or talk about "the user", means private notes. They hold no secrets, because
 the model never gets any, but they confuse people. The check only knows English notes.
 
-## Data and accounts
+## Data model
+
+```mermaid
+erDiagram
+    users ||--o{ auth_tokens : "logs in with"
+    users ||--o| carts : has
+    users ||--o{ confirmations : previews
+    users ||--o{ orders : places
+    users ||--o| chats : has
+    chats ||--o{ chat_messages : contains
+    restaurants ||--o{ dishes : sells
+    restaurants ||--o{ carts : "is used by"
+    restaurants ||--o{ orders : receives
+    carts ||--o{ cart_items : contains
+    dishes ||--o{ cart_items : "is in"
+    confirmations ||--o| orders : "allows one"
+    orders ||--o{ order_items : contains
+    dishes ||--o{ order_items : "was ordered as"
+    orders ||--o{ order_events : "has timeline"
+```
+
+| Table | What matters |
+|---|---|
+| `users` | Profile: diet, allergens, city, address, budget. Test-token users have no email or password |
+| `auth_tokens` | Only a hash of each token, with its expiry |
+| `restaurants`, `dishes` | The dataset, with its original ids |
+| `carts`, `cart_items` | One cart per user, from one restaurant |
+| `confirmations` | A copy of what was previewed, its expiry, and whether it was used or cancelled |
+| `orders`, `order_items` | Copies of names, prices and address, so later changes don't alter an order. One order per confirmation, enforced by the database |
+| `order_events` | The time of each status |
+| `chats`, `chat_messages` | One conversation per user, and the preview waiting for a yes |
+| `rate_limits` | Request counts. Belongs to no other table |
 
 - Every cart, order, confirmation and chat belongs to one user, who is always taken from the
   bearer token, never from an argument. Another user's order looks like it doesn't exist.
@@ -143,6 +174,19 @@ needs no cross-origin rules. It is stateless: chats, carts and rate limits are i
 - Rate limits use the visitor address set by the host's proxy.
 - Daily chat limits protect the free Gemini quota. MCP clients bring their own model, so
   they keep working when it runs out.
+
+## Trade-offs
+
+| Choice | What we gain | What it costs |
+|---|---|---|
+| Genie calls tools over MCP, like an outside client | One set of tools and rules | An extra HTTP call for each tool |
+| One app and container for the site, API and MCP | Simple and free to host | The parts can't grow separately |
+| Free Gemini model | No cost | A daily limit, and weaker answers, so code has to check them |
+| Each reply is checked whole before it is sent | No invented dishes or private notes | The words appear a little later |
+| Order status worked out from the clock | No background job, and restarts lose nothing | Only fits a simulator. A real kitchen would send updates |
+| Tracking reads the database every 2 seconds | Works on any host, with no extra service | Wouldn't suit thousands of open pages |
+| Descriptions are never sent to a model | Hidden instructions can't reach it | Genie can't use the harmless descriptions either |
+| No forced wait between preview and order | Honest clients stay fast | We can't prove that an outside client asked its user |
 
 ## Known limits
 
