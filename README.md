@@ -239,9 +239,9 @@ happens, while a reply is checked whole and then sent a few words at a time.
 and "my usual" works in any message. It is the basket you repeat most at the restaurant in
 your city that you use most. Cancelled orders don't count. It still needs a preview and a yes.
 
-**Live tracking.** While an order is on its way, the server pushes each new status to an order
-card in the chat, with the time of every step and the expected arrival. If the connection
-drops, the page checks the order once and reconnects.
+**Live tracking.** While an order is on its way, the server pushes each new status. The order
+card shows the stage and the expected arrival, and one line in the chat says what changed. If
+the connection drops, the page checks the order once and reconnects.
 
 **Past orders.** The profile page lists every order. "Order again" fills the cart only if every
 dish still fits your diet and allergies and the restaurant is open; otherwise it says why and

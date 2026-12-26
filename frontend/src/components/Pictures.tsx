@@ -66,9 +66,17 @@ const FOOD: Record<string, ReactNode> = {
   Seafood: (
     <>
       {PLATE}
-      <path d="M6 34c10-18 32-18 42-3l11-9c-2 8-2 14 0 22l-11-8C38 50 16 50 6 34z" fill="#d9722e" />
+      <path
+        d="M6 34c10-18 32-18 42-3l11-9c-2 8-2 14 0 22l-11-8C38 50 16 50 6 34z"
+        fill="#d9722e"
+      />
       <path d="M20 24c4 6 4 14 0 20" stroke="#c2410c" strokeWidth="2" fill="none" />
-      <path d="M29 28c2 4 2 8 0 12m8-11c2 3 2 7 0 10" stroke="#fdf9f3" strokeWidth="2" fill="none" />
+      <path
+        d="M29 28c2 4 2 8 0 12m8-11c2 3 2 7 0 10"
+        stroke="#fdf9f3"
+        strokeWidth="2"
+        fill="none"
+      />
       <circle cx="14" cy="32" r="2" fill="#1c1b18" />
     </>
   ),
@@ -107,9 +115,42 @@ export function CuisinePicture({ cuisine }: { cuisine: string | undefined }) {
   );
 }
 
-export function Scooter() {
-  return (
-    <svg viewBox="0 0 48 36" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+/** One for each stage of an order. */
+const STAGE_DRAWINGS = {
+  PLACED: (
+    <>
+      <path
+        d="M12 3h24v30l-4-3-4 3-4-3-4 3-4-3-4 3z"
+        fill="#fff"
+        stroke="#c2410c"
+        strokeWidth="3"
+      />
+      <path d="M18 11h12M18 18h12" stroke="#1c1b18" strokeWidth="3" />
+    </>
+  ),
+  ACCEPTED: (
+    <>
+      <path d="M9 16h30v17H9z" fill="#fbe3b0" stroke="#1c1b18" strokeWidth="2.5" />
+      <path d="M9 4h30l4 11H5z" fill="#c2410c" />
+      <path d="M17 4l-2 11M31 4l2 11M24 4v11" stroke="#fdf9f3" strokeWidth="3" />
+      <path d="M17 25l5 5 9-9" stroke="#296b3c" strokeWidth="4" fill="none" />
+    </>
+  ),
+  PREPARING: (
+    <>
+      <path
+        d="M17 2q-3 3 0 6M24 2q-3 3 0 6M31 2q-3 3 0 6"
+        stroke="#7d736b"
+        strokeWidth="2.5"
+        fill="none"
+      />
+      <path d="M10 17h28v11q0 5-5 5H15q-5 0-5-5z" fill="#c2410c" />
+      <path d="M4 20h6M38 20h6" stroke="#1c1b18" strokeWidth="4" />
+      <path d="M8 14h32" stroke="#1c1b18" strokeWidth="4" />
+    </>
+  ),
+  OUT_FOR_DELIVERY: (
+    <>
       <rect x="2" y="5" width="15" height="13" rx="2" fill="#c2410c" />
       <path d="M2 10h15" stroke="#fdf9f3" strokeWidth="2" />
       <path d="M5 21h16l4 6h7l3-10-3-9h5" stroke="#296b3c" strokeWidth="4" fill="none" />
@@ -118,6 +159,27 @@ export function Scooter() {
         <circle cx="11" cy="28" r="5" />
         <circle cx="39" cy="28" r="5" />
       </g>
+    </>
+  ),
+  DELIVERED: (
+    <>
+      <path d="M10 16v17h28V16" fill="#fbe3b0" stroke="#1c1b18" strokeWidth="2.5" />
+      <path d="M5 18L24 4l19 14" stroke="#c2410c" strokeWidth="5" fill="none" />
+      <path d="M19 33V22h10v11z" fill="#296b3c" />
+    </>
+  ),
+};
+export type Stage = keyof typeof STAGE_DRAWINGS;
+
+export function StagePicture({ stage }: { stage: Stage }) {
+  return (
+    <svg
+      viewBox="0 0 48 36"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden="true"
+    >
+      {STAGE_DRAWINGS[stage]}
     </svg>
   );
 }

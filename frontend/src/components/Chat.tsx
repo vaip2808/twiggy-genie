@@ -2,11 +2,17 @@ import { Fragment, type KeyboardEvent, useEffect, useRef, useState } from "react
 
 import { cravings } from "../food";
 import { formatReply, listed, meal, rupees } from "../format";
-import { type Entry, replyIndex, type State, type Step, type useSession } from "../session";
+import {
+  type Entry,
+  replyIndex,
+  type State,
+  type Step,
+  type useSession,
+  UPDATE_TEXT,
+} from "../session";
 import { LANGUAGES, type Language, useVoice } from "../voice";
 import { DIETS } from "../types";
 import { Icon, type IconName, LogoTile } from "./Icon";
-import { LiveOrder } from "./OrderCard";
 import { PreviewCard } from "./PreviewCard";
 import { RestaurantCards } from "./RestaurantCards";
 
@@ -39,14 +45,12 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const following = useRef(true); // false once the user scrolls up to read
-  // On the welcome screen it goes first, where it can be seen.
-  const liveOrders = entries.map(
+  const news = entries.map(
     (e) =>
       e.kind === "order" && (
-        <LiveOrder
-          key={e.order.id}
-          order={e.order.id === state.order?.id ? state.order : e.order}
-        />
+        <p key={e.order.id} className="update">
+          {UPDATE_TEXT[e.order.status](e.order)}
+        </p>
       ),
   );
   const welcome = loaded && entries.every((e) => e.kind === "order");
@@ -123,7 +127,7 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
         }}
       >
         <div className="log-inner">
-          {welcome && liveOrders}
+          {welcome && news}
           {welcome && (
             <section className="welcome">
               <LogoTile />
@@ -183,7 +187,7 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
           )}
           {entries.map((entry, i) => (
             <Fragment key={keyOf(entries, i)}>
-              {!welcome && liveOrders[i]}
+              {!welcome && news[i]}
               <Message entry={entry} writing={busy && i === replyIndex(entries)} />
               {entry.kind === "notice" && GENIE_AWAY.has(entry.code) && (
                 <button className="button-link" onClick={onBrowse}>
@@ -292,7 +296,7 @@ export function Chat({ state, actions, ask, onBrowse }: Props) {
   );
 }
 
-/** Order cards move, so they don't count: the other messages keep their place. */
+/** Order news moves, so it doesn't count: the other messages keep their place. */
 function keyOf(entries: Entry[], index: number): string | number {
   const entry = entries[index]!;
   if (entry.kind === "order") return entry.order.id;

@@ -475,20 +475,22 @@ function pushable() {
     drop: () => controller.error(new Error("network")),
   };
 }
-/** The order card in the chat: there is only ever one for an order. */
-const news = () =>
-  [...document.querySelectorAll(".live-order-news")].map((e) => e.textContent);
+/** The order line in the chat: there is only ever one for an order. */
+const news = () => [...document.querySelectorAll(".update")].map((e) => e.textContent);
 
-test("order updates are pushed into one card in the chat", async () => {
+test("order updates are pushed into the order card and one line of the chat", async () => {
   server.orders = [order];
   const line = pushable();
   server.answers["GET /orders/o1/events"] = line.response;
   render(<App />);
   await screen.findByText("Your order from Dosa Corner");
   expect(screen.queryByText("Order placed")).toBeNull(); // it was placed before
-  const scooter = document.querySelector<HTMLElement>(".road span")!;
-  expect(scooter.style.left).toBe("10%");
-  const card = screen.getByRole("region", { name: "Order from Dosa Corner" });
+  expect(news()).toEqual([]); // the order card already says it
+  const card = screen.getByRole("region", { name: "Your order from Dosa Corner" });
+  const stages = within(card).getAllByRole("listitem");
+  expect(new Set(stages.map((s) => s.querySelector("svg")!.innerHTML)).size).toBe(5);
+  const reached = () => stages.filter((s) => s.className === "reached").length;
+  expect(reached()).toBe(1);
   expect(within(card).getByText("8:35 pm")).toBeTruthy(); // the expected arrival
   line.push(at("PLACED"));
   line.push(at("PLACED", "ACCEPTED"));
@@ -498,9 +500,8 @@ test("order updates are pushed into one card in the chat", async () => {
   await screen.findByText("Your food is on its way.");
   line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"));
   await screen.findByText(/has been delivered/);
-  expect(scooter.style.left).toBe("90%");
+  expect(reached()).toBe(5);
   expect(news()).toEqual(["Your food has been delivered. Enjoy!"]);
-  expect(within(card).getAllByText("8:00 pm")).toHaveLength(5); // every step
   expect(within(card).queryByText(/Arrives/)).toBeNull();
 });
 
@@ -522,14 +523,17 @@ test("an update that arrives while Genie writes doesn't break the reply", async 
   expect(news()).toEqual(["Dosa Corner accepted your order."]);
 });
 
-test("a new chat keeps the card of an order on its way", async () => {
+test("a new chat keeps following an order on its way", async () => {
   server.orders = [order];
   server.history.messages = [{ role: "user", text: "a dosa", tools: [] }];
+  const line = pushable();
+  server.answers["GET /orders/o1/events"] = line.response;
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole("button", { name: "New chat" }));
   await screen.findByRole("heading", { name: /^Hey/ });
-  expect(news()).toEqual(["Your order from Dosa Corner is placed."]);
+  line.push(at("PLACED", "ACCEPTED"));
+  await screen.findByText("Dosa Corner accepted your order.");
   expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
 });
 
@@ -1281,7 +1285,7 @@ describe("the profile page", () => {
     await user.click(within(row).getByRole("button", { name: "Cancel order" }));
     expect(await within(row).findByText("Cancelled")).toBeTruthy();
     expect(screen.getByText("Your order from Dosa Corner")).toBeTruthy();
-    expect(news()).toEqual(["Your order from Dosa Corner is placed."]);
+    expect(news()).toEqual([]);
   });
 });
 

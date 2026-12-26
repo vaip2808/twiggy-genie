@@ -23,7 +23,7 @@ export type Entry =
   | { kind: "user"; text: string }
   | { kind: "genie"; text: string; steps: Step[]; restaurants?: RestaurantHit[] }
   | { kind: "notice"; text: string; code?: string }
-  | { kind: "order"; order: Order }; // one live card per order
+  | { kind: "order"; order: Order }; // one line of news per order
 
 export interface State {
   loaded: boolean;
@@ -140,7 +140,7 @@ export const UPDATE_TEXT: Record<OrderStatus, (order: Order) => string> = {
   CANCELLED: () => "Your order was cancelled.",
 };
 
-/** Follow this order. Its card moves to the end of the chat, where people look. */
+/** Follow this order. Its news moves to the end of the chat, where people look. */
 function showOrder(state: State, order: Order): State {
   const others = state.entries.filter((e) => e.kind !== "order" || e.order.id !== order.id);
   return { ...state, order, entries: [...others, { kind: "order", order }] };
@@ -151,7 +151,7 @@ function onOrder(state: State, order: Order): State {
   if (state.order?.id !== order.id) return showOrder(state, order);
   const known = state.order.events;
   if (order.events.length < known.length) return state; // an older answer came late
-  // Nothing new to tell: don't move the card.
+  // Nothing new to tell: don't move the line.
   if (order.events.length === known.length) return { ...state, order };
   return showOrder(state, order);
 }
@@ -202,8 +202,8 @@ function onEvent(state: State, event: ChatEvent): State {
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "loaded": {
-      const loaded: State = {
+    case "loaded":
+      return {
         ...initialState,
         loaded: true,
         busy: action.history.answering,
@@ -213,10 +213,9 @@ export function reducer(state: State, action: Action): State {
         cart: action.cart,
         preview: action.history.preview,
         askedAgain: action.history.asked_again,
+        order: action.order,
         ...action.welcome,
       };
-      return action.order ? showOrder(loaded, action.order) : loaded;
-    }
     case "welcome":
       return { ...state, ...action.welcome };
     case "synced":

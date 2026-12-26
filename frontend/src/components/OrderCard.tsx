@@ -1,7 +1,6 @@
 import { listed, rupees, timeOf } from "../format";
-import { UPDATE_TEXT } from "../session";
 import type { Order, OrderStatus } from "../types";
-import { Scooter } from "./Pictures";
+import { type Stage, StagePicture } from "./Pictures";
 
 export const STATUS_TEXT: Record<OrderStatus, string> = {
   PLACED: "Placed",
@@ -11,7 +10,7 @@ export const STATUS_TEXT: Record<OrderStatus, string> = {
   DELIVERED: "Delivered",
   CANCELLED: "Cancelled",
 };
-const STAGES: OrderStatus[] = [
+const STAGES: Stage[] = [
   "PLACED",
   "ACCEPTED",
   "PREPARING",
@@ -42,37 +41,20 @@ export function OrderSteps({ order }: { order: Order }) {
   );
 }
 
-/** The order in the chat. The server pushes every change to it. */
-export function LiveOrder({ order }: { order: Order }) {
-  const moving = order.status !== "DELIVERED" && order.status !== "CANCELLED";
-  return (
-    <section className="live-order" aria-label={`Order from ${order.restaurant_name}`}>
-      <p className="live-order-news">{UPDATE_TEXT[order.status](order)}</p>
-      {moving && order.estimated_delivery_at && (
-        <p>
-          Arrives around <strong>{timeOf(order.estimated_delivery_at)}</strong>
-        </p>
-      )}
-      <OrderSteps order={order} />
-    </section>
-  );
-}
-
+/** Followed live: the server pushes every new status. */
 export function OrderCard({ order, onCancel }: { order: Order; onCancel: () => void }) {
-  const reached = STAGES.indexOf(order.status);
+  const reached = STAGES.findIndex((stage) => stage === order.status);
+  const moving = reached >= 0 && order.status !== "DELIVERED";
   return (
     <section className="order" aria-labelledby="order-title">
       <h2 id="order-title">Your order from {order.restaurant_name}</h2>
       <p role="status" className="order-status">
         {STATUS_TEXT[order.status]}
       </p>
-      {reached >= 0 && (
-        <div className="road" data-status={order.status}>
-          {/* Above the middle of the stage the order has reached */}
-          <span style={{ left: `${((reached + 0.5) / STAGES.length) * 100}%` }}>
-            <Scooter />
-          </span>
-        </div>
+      {moving && order.estimated_delivery_at && (
+        <p className="order-arrival">
+          Arrives around <strong>{timeOf(order.estimated_delivery_at)}</strong>
+        </p>
       )}
       {reached >= 0 && (
         <ol aria-label="Order progress">
@@ -82,7 +64,8 @@ export function OrderCard({ order, onCancel }: { order: Order; onCancel: () => v
               className={i <= reached ? "reached" : undefined}
               aria-current={i === reached ? "step" : undefined}
             >
-              <span className="visually-hidden">{STATUS_TEXT[stage]}</span>
+              <StagePicture stage={stage} />
+              {STATUS_TEXT[stage]}
             </li>
           ))}
         </ol>
