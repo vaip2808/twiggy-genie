@@ -106,16 +106,23 @@ export type OrderStatus =
 export interface Order {
   id: string;
   status: OrderStatus;
+  restaurant_id: string;
   restaurant_name: string;
+  cuisine: string;
   items: LineItem[];
   total: number;
   address: string;
+  placed_at: string;
+  /** Null once cancelled. */
+  estimated_delivery_at: string | null;
   can_cancel: boolean;
   events: { status: OrderStatus; at: string }[];
 }
 
 export interface Usual {
   restaurant: Restaurant | null;
+  items: LineItem[];
+  total: number;
   can_order_now: boolean;
 }
 

@@ -164,12 +164,6 @@ textarea::placeholder {
 .field textarea {
   resize: vertical;
 }
-.field-row {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(12rem, 100%), 1fr));
-  gap: 1rem;
-  align-items: end;
-}
 legend {
   padding: 0;
   margin-bottom: 0.375rem;
@@ -440,6 +434,7 @@ legend {
 .diet-card {
   position: relative;
   display: grid;
+  align-content: start;
   grid-template-columns: auto 1fr;
   align-items: center;
   gap: 0.125rem 0.5rem;
@@ -559,6 +554,9 @@ legend {
   background: var(--white);
   font-weight: 600;
   white-space: nowrap;
+}
+.top nav [aria-current] {
+  border-color: var(--orange);
 }
 .top nav button:hover:enabled,
 .new-chat:hover:enabled {
@@ -1152,6 +1150,24 @@ legend {
   font-weight: 600;
   text-align: left;
 }
+.ideas span {
+  display: grid;
+  line-height: 1.35;
+}
+.ideas .usual {
+  flex-basis: 100%;
+  display: grid;
+  justify-content: center;
+}
+.ideas .usual button {
+  border-color: var(--orange);
+  background: var(--orange-light);
+}
+.ideas small {
+  color: var(--ink-soft);
+  font-size: 0.875rem;
+  font-weight: 400;
+}
 .browse-all {
   display: flex;
   align-items: center;
@@ -1196,16 +1212,91 @@ legend {
 .line-item::before {
   content: "• ";
 }
-.update {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  align-self: flex-start;
-  padding: 0.375rem 1rem;
+.live-order {
+  justify-self: start;
+  width: min(100%, 26rem);
+  padding: 1.125rem 1.25rem;
+  border: 1px solid #bfe3c8;
   border-radius: 1.25rem;
-  background: #dff7e3;
+  background: #f0faf2;
+}
+/* Beside each other where there is room, so the card stays low */
+@media (min-width: 56.01rem) {
+  .live-order {
+    width: 100%;
+  }
+  .live-order .order-steps {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+  }
+  .live-order .order-steps li {
+    display: grid;
+    gap: 0;
+    align-content: start;
+    padding: 1.25rem 0.5rem 0 0;
+    font-size: 0.875rem;
+  }
+  .live-order .order-steps li::before {
+    top: 0;
+  }
+  .live-order .order-steps li:not(:last-child)::after {
+    inset: 0.3125rem 0.25rem auto 1rem;
+    width: auto;
+    height: 2px;
+  }
+}
+.live-order-news {
   color: #1f5530;
-  font-weight: 500;
+  font-weight: 700;
+}
+.order-steps {
+  margin-top: 0.75rem;
+}
+.order-steps li {
+  position: relative;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0 0 0.625rem 1.5rem;
+  color: var(--ink-faint);
+  font-size: 0.9375rem;
+}
+.order-steps li:last-child {
+  padding-bottom: 0;
+}
+.order-steps li::before {
+  content: "";
+  position: absolute;
+  top: 0.4rem;
+  left: 0;
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--line-dark);
+  border-radius: 50%;
+  background: var(--white);
+}
+.order-steps li:not(:last-child)::after {
+  content: "";
+  position: absolute;
+  top: 1.25rem;
+  bottom: -0.25rem;
+  left: 0.3125rem;
+  width: 2px;
+  background: var(--line-dark);
+}
+.order-steps .reached {
+  color: var(--ink);
+}
+.order-steps .reached::before {
+  border-color: var(--green);
+  background: var(--green);
+}
+.order-steps [aria-current] {
+  font-weight: 700;
+}
+.order-steps time {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 .steps {
   justify-self: start;
@@ -1859,7 +1950,223 @@ button.tier:hover {
   padding: 0.25rem 0;
 }
 
-/* Profile */
+/* Profile page */
+.profile {
+  overflow: hidden auto;
+  padding: 1.5rem 1.5rem 2.5rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-dark) transparent;
+}
+.profile > *,
+.profile form {
+  max-width: 48rem;
+  margin-inline: auto;
+}
+.profile > * + * {
+  margin-top: 1.25rem;
+}
+.profile-top {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+.profile-top > div {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.profile-top h2 {
+  font-weight: 700;
+}
+.profile-top p,
+.past-order header p {
+  color: var(--ink-soft);
+  font-size: 0.9375rem;
+}
+.avatar {
+  display: grid;
+  flex: none;
+  place-content: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  background: var(--orange);
+  color: var(--white);
+  font-size: 1.375rem;
+  font-weight: 700;
+}
+.profile-tabs {
+  display: flex;
+  gap: 1.5rem;
+  border-bottom: 1px solid var(--line);
+}
+.profile-tabs button {
+  min-height: 2.75rem;
+  margin-bottom: -1px;
+  padding: 0;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  background: none;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.profile-tabs button:hover {
+  color: var(--ink);
+}
+.profile-tabs [aria-current] {
+  border-color: var(--orange);
+  color: var(--ink);
+}
+.profile form {
+  display: grid;
+  gap: 1.25rem;
+}
+.profile-box,
+.past-order {
+  display: grid;
+  gap: 1.125rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-radius: 1.25rem;
+}
+.profile-box h3 {
+  font-size: 1.125rem;
+  font-weight: 700;
+}
+.profile .diet-cards {
+  grid-template-columns: repeat(4, 1fr);
+}
+.profile .diet-card img {
+  height: 5.5rem;
+}
+.profile form footer {
+  position: sticky;
+  bottom: -2.5rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  padding-block: 0.875rem;
+  background: var(--white);
+}
+.profile form footer p {
+  color: var(--ink-soft);
+  font-weight: 500;
+}
+
+/* Past orders */
+.orders,
+.past-order {
+  grid-template-columns: minmax(0, 1fr);
+}
+.orders {
+  display: grid;
+  gap: 1rem;
+}
+.past-order {
+  gap: 0.875rem;
+}
+.past-order > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem 0.875rem;
+}
+.past-order > header > div {
+  flex: 1 1 10rem;
+  min-width: 0;
+}
+.past-order h3 {
+  font-size: 1.0625rem;
+  font-weight: 700;
+  line-height: 1.3;
+}
+.order-pill {
+  padding: 0.25rem 0.75rem;
+  border-radius: 1rem;
+  background: var(--orange-light);
+  color: var(--orange-dark);
+  font-size: 0.875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.order-pill-delivered {
+  background: #dff7e3;
+  color: #1f5530;
+}
+.order-pill-cancelled {
+  background: var(--sand);
+  color: var(--ink-soft);
+}
+.past-order-food {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}
+.past-order > footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1.25rem;
+}
+.past-order-details {
+  display: grid;
+  gap: 0.75rem;
+  padding-block: 0.875rem;
+  border-block: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.past-order-details table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.past-order-details td {
+  padding: 0.1875rem 0.75rem 0.1875rem 0;
+  vertical-align: top;
+  overflow-wrap: normal;
+}
+.past-order-details td:first-child {
+  width: 1%;
+  white-space: nowrap;
+}
+.past-order-details td:last-child {
+  padding-right: 0;
+  text-align: right;
+}
+.past-order-details th {
+  text-align: left;
+}
+.past-order-details tfoot {
+  font-weight: 700;
+}
+.past-order-filled {
+  color: #1f5530;
+  font-weight: 500;
+}
+/* The cart is beside the page on wide screens. */
+.view-cart {
+  display: none;
+}
+.field .hint {
+  font-weight: 400;
+}
+.orders-more {
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: 1rem;
+  border: 1px solid var(--line-dark);
+  border-radius: 0.9375rem;
+  background: var(--side);
+  font-weight: 600;
+}
+.orders-empty {
+  display: grid;
+  justify-items: center;
+  gap: 0.75rem;
+  padding: 2.5rem 1rem;
+  text-align: center;
+}
+
+/* Dialogs */
 .dialog {
   width: min(38rem, 100% - 2rem);
   max-height: calc(100dvh - 2rem);
@@ -1876,11 +2183,12 @@ button.tier:hover {
   font: 700 1.75rem/1.2 var(--text);
   letter-spacing: -0.02em;
 }
-.dialog form {
-  display: grid;
-  gap: 1.25rem;
+.leave {
+  width: min(26rem, 100% - 2rem);
 }
-.dialog header,
+.leave p {
+  margin: 0.5rem 0 1.25rem;
+}
 .dialog footer {
   display: flex;
   align-items: center;
@@ -2041,6 +2349,18 @@ button.tier:hover {
   }
   .cravings li {
     width: 5.5rem;
+  }
+  .profile {
+    padding: 1rem 1rem 2rem;
+  }
+  .profile form footer {
+    bottom: -2rem;
+  }
+  .profile .diet-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .view-cart {
+    display: inline;
   }
   .composer {
     padding: 0.5rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));

@@ -1,3 +1,4 @@
+import { dishPhoto } from "../dishes";
 import { ALLERGENS, CITIES, DIETS, type Diet, type Preferences } from "../types";
 
 export const NO_PREFERENCES = {
@@ -37,44 +38,34 @@ export function NameField({ value, onChange, required }: NameProps) {
   );
 }
 
-/** Everything on one page, for the profile. Signing up asks it in steps. */
-export function PreferenceFields(props: Props) {
-  return (
-    <>
-      <DietField {...props} />
-      <AllergyFields {...props} />
-      <DeliveryFields {...props} />
-    </>
-  );
-}
+/** Every photo is of food that people on that diet can eat. */
+const DIET_CARDS: Record<Diet, { photo?: string; about: string }> = {
+  veg: { photo: dishPhoto("Veg Thali"), about: "No egg, meat or fish" },
+  jain: { photo: dishPhoto("Lemon Rice"), about: "Only Jain-friendly dishes" },
+  eggetarian: { photo: dishPhoto("Egg Biryani"), about: "Veg, plus egg" },
+  nonveg: { photo: dishPhoto("Butter Chicken"), about: "Everything" },
+};
 
-interface DietProps extends Props {
-  /** Shows each diet as a card with a photo. */
-  cards?: Record<Diet, { photo?: string; about: string }>;
-}
-
-export function DietField({ value, onChange, cards }: DietProps) {
+export function DietField({ value, onChange }: Props) {
   return (
     <fieldset>
-      <legend className={cards && "visually-hidden"}>What do you eat?</legend>
-      <div className={cards ? "diet-cards" : "choices"}>
-        {Object.entries(DIETS).map(([diet, label]) => (
-          <label key={diet} className={cards ? "diet-card" : "choice"}>
+      <legend className="visually-hidden">What do you eat?</legend>
+      <div className="diet-cards">
+        {(Object.keys(DIETS) as Diet[]).map((diet) => (
+          <label key={diet} className="diet-card">
             <input
               type="radio"
               name="diet"
               required
-              aria-label={label}
-              aria-describedby={cards && `about-${diet}`}
+              aria-label={DIETS[diet]}
+              aria-describedby={`about-${diet}`}
               checked={value.diet === diet}
-              onChange={() => onChange({ ...value, diet: diet as Diet })}
+              onChange={() => onChange({ ...value, diet })}
             />
-            {cards && (
-              <img src={cards[diet as Diet].photo} width={480} height={480} alt="" />
-            )}
+            <img src={DIET_CARDS[diet].photo} width={480} height={480} alt="" />
             <span className={`food-mark food-mark-${diet}`} aria-hidden="true" />
-            {cards ? <strong>{label}</strong> : label}
-            {cards && <small id={`about-${diet}`}>{cards[diet as Diet].about}</small>}
+            <strong>{DIETS[diet]}</strong>
+            <small id={`about-${diet}`}>{DIET_CARDS[diet].about}</small>
           </label>
         ))}
       </div>
@@ -115,37 +106,17 @@ export function DeliveryFields({ value, onChange }: Props) {
   const set = (changes: Partial<Preferences>) => onChange({ ...value, ...changes });
   return (
     <>
-      <div className="field-row">
-        <label className="field">
-          City
-          <select
-            required
-            value={value.city}
-            onChange={(e) => set({ city: e.target.value })}
-          >
-            <option value="" disabled>
-              Choose a city
-            </option>
-            {CITIES.map((city) => (
-              <option key={city}>{city}</option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Budget in ₹ (optional)
-          <input
-            type="number"
-            inputMode="numeric"
-            min={1}
-            max={1000000}
-            step={1}
-            value={value.budget ?? ""}
-            onChange={(e) =>
-              set({ budget: e.target.value ? Number(e.target.value) : null })
-            }
-          />
-        </label>
-      </div>
+      <label className="field">
+        City
+        <select required value={value.city} onChange={(e) => set({ city: e.target.value })}>
+          <option value="" disabled>
+            Choose a city
+          </option>
+          {CITIES.map((city) => (
+            <option key={city}>{city}</option>
+          ))}
+        </select>
+      </label>
       <label className="field">
         Delivery address
         <textarea
@@ -158,5 +129,28 @@ export function DeliveryFields({ value, onChange }: Props) {
         />
       </label>
     </>
+  );
+}
+
+export function BudgetField({ value, onChange }: Props) {
+  return (
+    <label className="field">
+      Budget for one order in ₹ (optional)
+      <input
+        type="number"
+        inputMode="numeric"
+        min={1}
+        max={1000000}
+        step={1}
+        aria-describedby="budget-hint"
+        value={value.budget ?? ""}
+        onChange={(e) =>
+          onChange({ ...value, budget: e.target.value ? Number(e.target.value) : null })
+        }
+      />
+      <span className="hint" id="budget-hint">
+        You’re warned before an order costs more.
+      </span>
+    </label>
   );
 }

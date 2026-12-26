@@ -1,11 +1,11 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 
 import { ApiError, signup } from "../api";
-import { dishPhoto } from "../dishes";
-import type { Diet, Preferences } from "../types";
+import type { Preferences } from "../types";
 import { PasswordField } from "./PasswordField";
 import {
   AllergyFields,
+  BudgetField,
   DeliveryFields,
   DietField,
   NameField,
@@ -25,14 +25,6 @@ const STEPS = [
     hint: "Genie looks for restaurants in your city.",
   },
 ];
-
-/** Every photo is of food that people on that diet can eat. */
-const DIET_CARDS: Record<Diet, { photo?: string; about: string }> = {
-  veg: { photo: dishPhoto("Veg Thali"), about: "No egg, meat or fish" },
-  jain: { photo: dishPhoto("Lemon Rice"), about: "Only Jain-friendly dishes" },
-  eggetarian: { photo: dishPhoto("Egg Biryani"), about: "Veg, plus egg" },
-  nonveg: { photo: dishPhoto("Butter Chicken"), about: "Everything" },
-};
 
 interface Props {
   email: string;
@@ -130,11 +122,16 @@ export function SignUp({ email, onEmail, onSignIn }: Props) {
         )}
         {step === 1 && (
           <>
-            <DietField value={preferences} onChange={setPreferences} cards={DIET_CARDS} />
+            <DietField value={preferences} onChange={setPreferences} />
             <AllergyFields value={preferences} onChange={setPreferences} />
           </>
         )}
-        {step === 2 && <DeliveryFields value={preferences} onChange={setPreferences} />}
+        {step === 2 && (
+          <>
+            <DeliveryFields value={preferences} onChange={setPreferences} />
+            <BudgetField value={preferences} onChange={setPreferences} />
+          </>
+        )}
       </div>
       <div className="signup-actions">
         {step > 0 && (

@@ -23,7 +23,7 @@ export type Entry =
   | { kind: "user"; text: string }
   | { kind: "genie"; text: string; steps: Step[]; restaurants?: RestaurantHit[] }
   | { kind: "notice"; text: string; code?: string }
-  | { kind: "update"; text: string }; // the order moved on
+  | { kind: "order"; order: Order }; // one live card per order
 
 export interface State {
   loaded: boolean;
@@ -131,7 +131,7 @@ function reply(state: State, change: (e: Entry & { kind: "genie" }) => Entry): S
   return { ...state, entries: state.entries.with(index, change(entry)) };
 }
 
-const UPDATE_TEXT: Record<OrderStatus, (order: Order) => string> = {
+export const UPDATE_TEXT: Record<OrderStatus, (order: Order) => string> = {
   PLACED: (o) => `Your order from ${o.restaurant_name} is placed.`,
   ACCEPTED: (o) => `${o.restaurant_name} accepted your order.`,
   PREPARING: () => "Your food is being prepared.",
@@ -140,15 +140,20 @@ const UPDATE_TEXT: Record<OrderStatus, (order: Order) => string> = {
   CANCELLED: () => "Your order was cancelled.",
 };
 
-/** Show the order's new status, and write what changed in the chat. */
+/** Follow this order. Its card moves to the end of the chat, where people look. */
+function showOrder(state: State, order: Order): State {
+  const others = state.entries.filter((e) => e.kind !== "order" || e.order.id !== order.id);
+  return { ...state, order, entries: [...others, { kind: "order", order }] };
+}
+
+/** The followed order may have a new status. */
 function onOrder(state: State, order: Order): State {
-  if (state.order?.id !== order.id) return { ...state, order };
+  if (state.order?.id !== order.id) return showOrder(state, order);
   const known = state.order.events;
   if (order.events.length < known.length) return state; // an older answer came late
-  const updates = order.events
-    .filter((e) => !known.some((k) => k.status === e.status))
-    .map((e): Entry => ({ kind: "update", text: UPDATE_TEXT[e.status](order) }));
-  return { ...state, order, entries: [...state.entries, ...updates] };
+  // Nothing new to tell: don't move the card.
+  if (order.events.length === known.length) return { ...state, order };
+  return showOrder(state, order);
 }
 
 function onEvent(state: State, event: ChatEvent): State {
@@ -183,7 +188,7 @@ function onEvent(state: State, event: ChatEvent): State {
     case "confirm_again":
       return { ...state, askedAgain: true };
     case "order":
-      return { ...state, order: event.data, preview: null, askedAgain: false };
+      return { ...showOrder(state, event.data), preview: null, askedAgain: false };
     case "error":
       return reducer(state, {
         type: "notice",
@@ -197,8 +202,8 @@ function onEvent(state: State, event: ChatEvent): State {
 
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
-    case "loaded":
-      return {
+    case "loaded": {
+      const loaded: State = {
         ...initialState,
         loaded: true,
         busy: action.history.answering,
@@ -208,9 +213,10 @@ export function reducer(state: State, action: Action): State {
         cart: action.cart,
         preview: action.history.preview,
         askedAgain: action.history.asked_again,
-        order: action.order,
         ...action.welcome,
       };
+      return action.order ? showOrder(loaded, action.order) : loaded;
+    }
     case "welcome":
       return { ...state, ...action.welcome };
     case "synced":
@@ -259,15 +265,17 @@ export function reducer(state: State, action: Action): State {
       return { ...state, cart: action.cart };
     case "order":
       return onOrder(state, action.order);
-    case "ordered": {
-      const text = UPDATE_TEXT.PLACED(action.order);
-      const entries: Entry[] = [...state.entries, { kind: "update", text }];
-      return { ...state, order: action.order, entries, preview: null, askedAgain: false };
-    }
+    case "ordered":
+      return { ...showOrder(state, action.order), preview: null, askedAgain: false };
     case "dismissed":
       return { ...state, preview: null, askedAgain: false };
     case "cleared":
-      return { ...state, entries: [], preview: null, askedAgain: false };
+      return {
+        ...state,
+        entries: state.entries.filter((e) => e.kind === "order"),
+        preview: null,
+        askedAgain: false,
+      };
   }
 }
 
@@ -415,6 +423,13 @@ export function useSession(api: Api, onSignedOut: () => void) {
           dispatch({ type: "ordered", order });
           dispatch({ type: "cart", cart: await api.cart() });
         }),
+      /** A past order was put in the cart. */
+      cartFilled: (cart: Cart) => {
+        dispatch({ type: "cart", cart });
+        dispatch({ type: "dismissed" });
+      },
+      /** The followed order was changed on another page. */
+      orderChanged: (order: Order) => dispatch({ type: "order", order }),
       cancelOrder: (id: string) =>
         act(async () => dispatch({ type: "order", order: await api.cancelOrder(id) })),
       clearChat: () =>

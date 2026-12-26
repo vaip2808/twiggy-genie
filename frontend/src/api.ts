@@ -17,6 +17,8 @@ export class ApiError extends Error {
     readonly status: number,
     readonly code: string,
     message: string,
+    /** Like the dish that was refused, and why. */
+    readonly details: { dish_id?: string; reasons?: string[] } = {},
   ) {
     super(message);
   }
@@ -38,7 +40,8 @@ async function toError(response: Response): Promise<ApiError> {
       .map((p) => `${p.field.slice(1).join(" ") || "Request"}: ${p.message}`)
       .join(". ");
   }
-  return new ApiError(response.status, error.code ?? "unavailable", message);
+  const details = Array.isArray(error.details) ? {} : (error.details ?? {});
+  return new ApiError(response.status, error.code ?? "unavailable", message, details);
 }
 
 async function send(
@@ -102,6 +105,12 @@ export function createApi(token: string) {
     dismissPreview: () => call<void>("DELETE", "/chat/preview"),
     latestOrder: async () =>
       (await call<{ orders: Order[] }>("GET", "/orders?limit=1")).orders[0] ?? null,
+    /** Past orders, newest first. */
+    orders: (offset: number) =>
+      call<{ total: number; orders: Order[] }>("GET", `/orders?limit=10&offset=${offset}`),
+    /** Fills the cart with a past order, or changes nothing. */
+    orderAgain: (id: string, replaceCart: boolean) =>
+      call<Cart>("POST", `/orders/${id}/again`, { replace_cart: replaceCart }),
     order: (id: string) => call<Order>("GET", `/orders/${id}`),
     usual: () => call<Usual>("GET", "/orders/usual"),
     restaurants: async () =>

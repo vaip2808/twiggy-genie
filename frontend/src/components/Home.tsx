@@ -8,7 +8,7 @@ import { Chat } from "./Chat";
 import { Icon, Logo } from "./Icon";
 import { OrderCard, STATUS_TEXT } from "./OrderCard";
 import { ClosingTiffin } from "./Pictures";
-import { ProfileDialog } from "./ProfileDialog";
+import { ProfilePage } from "./ProfilePage";
 import { ReviewDialog } from "./ReviewDialog";
 import { Tiffin } from "./Tiffin";
 
@@ -17,6 +17,13 @@ const GENIE_STATUS = {
   busy: "Thinking",
   resting: "Daily limit reached",
   offline: "Offline",
+};
+
+type View = "chat" | "browse" | "profile";
+const BACK_TO = {
+  chat: "Back to chat",
+  browse: "Back to browsing",
+  profile: "Back to profile",
 };
 
 interface Props {
@@ -30,16 +37,17 @@ export function Home({ api, onSignedOut }: Props) {
     [onSignedOut],
   );
   const { state, actions } = useSession(api, expired);
-  const [showProfile, setShowProfile] = useState(false);
   const [showCart, setShowCart] = useState(false); // only matters on small screens
   const [reviewing, setReviewing] = useState(false);
-  const [view, setView] = useState<"chat" | "browse">("chat");
+  const [view, setView] = useState<View>("chat");
   const [browsed, setBrowsed] = useState(false); // loaded on the first visit, then kept
   const [profileVersion, setProfileVersion] = useState(0);
   const [read, setRead] = useState(0); // entries seen before leaving the chat
 
   // A new object every time, so the same request can be asked for twice.
   const [ask, setAsk] = useState<{ text: string } | null>(null);
+  const unsaved = useRef(false); // the profile page has changes that aren't saved
+  const [leaveTo, setLeaveTo] = useState<{ go: () => void } | null>(null);
   const online = useOnline();
   const justPlaced = useJustPlaced(state);
 
@@ -50,8 +58,7 @@ export function Home({ api, onSignedOut }: Props) {
   const status =
     !online || failed ? "offline" : state.busy ? "busy" : resting ? "resting" : "ready";
   // The chat, where problems are written, is hidden while browsing.
-  const problem =
-    view === "browse" && state.entries.length > read && last?.kind === "notice";
+  const problem = view !== "chat" && state.entries.length > read && last?.kind === "notice";
   const count = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
   const summary = count
     ? `Cart: ${count} ${count === 1 ? "item" : "items"}, ${rupees(cart!.total)}`
@@ -59,7 +66,19 @@ export function Home({ api, onSignedOut }: Props) {
       ? `Order: ${STATUS_TEXT[order.status]}`
       : "Cart is empty";
 
-  function show(next: "chat" | "browse") {
+  /** Asks first if that would lose changes to the profile. */
+  function leave(go: () => void) {
+    if (unsaved.current) setLeaveTo({ go });
+    else go();
+  }
+
+  function show(next: View) {
+    if (next === view) return setShowCart(false);
+    leave(() => open(next));
+  }
+
+  function open(next: View) {
+    unsaved.current = false;
     setView(next);
     setShowCart(false);
     setRead(state.entries.length);
@@ -74,7 +93,10 @@ export function Home({ api, onSignedOut }: Props) {
           <Logo />
         </h1>
         <nav>
-          <button onClick={() => setShowProfile(true)}>
+          <button
+            aria-current={view === "profile" ? "page" : undefined}
+            onClick={() => show("profile")}
+          >
             <Icon name="person" size={22} /> Profile
           </button>
         </nav>
@@ -86,9 +108,7 @@ export function Home({ api, onSignedOut }: Props) {
         onClick={() => setShowCart(!showCart)}
       >
         <span>{summary}</span>
-        <span>
-          {showCart ? (view === "chat" ? "Back to chat" : "Back to browsing") : "View"}
-        </span>
+        <span>{showCart ? BACK_TO[view] : "View"}</span>
       </button>
       <div className={showCart ? "columns columns-cart" : "columns"}>
         <div className="workspace">
@@ -107,7 +127,7 @@ export function Home({ api, onSignedOut }: Props) {
                 <Icon name="store" size={20} /> Browse restaurants
               </button>
             </nav>
-            {state.entries.length > 0 && (
+            {state.entries.some((e) => e.kind !== "order") && (
               <button
                 className="new-chat"
                 onClick={actions.clearChat}
@@ -134,6 +154,26 @@ export function Home({ api, onSignedOut }: Props) {
                 cart={cart}
                 disabled={state.busy}
                 actions={actions}
+              />
+            </div>
+          )}
+          {view === "profile" && (
+            <div className="view">
+              <ProfilePage
+                api={api}
+                cart={cart}
+                order={order}
+                disabled={state.busy}
+                actions={actions}
+                unsaved={unsaved}
+                onSaved={() => {
+                  setProfileVersion((n) => n + 1);
+                  void actions.profileSaved();
+                }}
+                onViewCart={() => setShowCart(true)}
+                onBrowse={() => show("browse")}
+                onLeave={leave}
+                onSignedOut={onSignedOut}
               />
             </div>
           )}
@@ -193,18 +233,35 @@ export function Home({ api, onSignedOut }: Props) {
           }}
         />
       )}
-      {showProfile && (
-        <ProfileDialog
-          api={api}
-          onClose={() => setShowProfile(false)}
-          onSaved={() => {
-            setProfileVersion((n) => n + 1);
-            return actions.profileSaved();
+      {leaveTo && (
+        <LeaveDialog
+          onStay={() => setLeaveTo(null)}
+          onLeave={() => {
+            setLeaveTo(null);
+            leaveTo.go();
           }}
-          onSignedOut={onSignedOut}
         />
       )}
     </div>
+  );
+}
+
+function LeaveDialog({ onStay, onLeave }: { onStay: () => void; onLeave: () => void }) {
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => dialog.current?.showModal(), []);
+  return (
+    <dialog ref={dialog} className="dialog leave" aria-labelledby="leave" onClose={onStay}>
+      <h2 id="leave">Leave without saving?</h2>
+      <p>The changes to your profile will be lost.</p>
+      <footer>
+        <button className="button-primary" onClick={onStay}>
+          Keep editing
+        </button>
+        <button className="button-link" onClick={onLeave}>
+          Leave
+        </button>
+      </footer>
+    </dialog>
   );
 }
 

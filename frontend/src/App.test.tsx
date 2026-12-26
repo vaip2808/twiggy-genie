@@ -8,7 +8,7 @@ import { CuisinePicture } from "./components/Pictures";
 import { dishPhoto, featured } from "./dishes";
 import { logoColour } from "./components/RestaurantLogo";
 import { FOOD } from "./food";
-import { meal } from "./format";
+import { dayOf, meal } from "./format";
 import type {
   Cart,
   ChatEvent,
@@ -67,10 +67,14 @@ const preview: Preview = {
 const order: Order = {
   id: "o1",
   status: "PLACED",
+  restaurant_id: "R001",
   restaurant_name: "Dosa Corner",
+  cuisine: "South Indian",
   items: [line],
   total: 200,
   address: "12 MG Road",
+  placed_at: "2026-01-15T14:30:00Z",
+  estimated_delivery_at: "2026-01-15T15:05:00Z",
   can_cancel: true,
   events: [{ status: "PLACED", at: "2026-01-15T14:30:00Z" }],
 };
@@ -438,14 +442,16 @@ test("saving the profile sends only the preferences", async () => {
   const saved = { city: "Pune", diet: "veg", allergens: [], address: "x", budget: 500 };
   const profile = { ...saved, email: "a@example.com", name: null, lat: 1, lng: 2 };
   server.answers["GET /profile"] = () => Response.json(profile);
-  server.answers["PATCH /profile"] = () => Response.json(profile);
+  server.answers["PATCH /profile"] = () =>
+    Response.json({ ...profile, name: "Asha", allergens: ["peanut"] });
   const user = userEvent.setup();
   render(<App />);
   await user.click(await screen.findByRole("button", { name: "Profile" }));
   await user.click(await screen.findByLabelText("Peanut"));
+  expect(screen.getByText("Not saved yet")).toBeTruthy();
   await user.type(screen.getByLabelText("Your name (optional)"), "Asha ");
   await user.click(screen.getByRole("button", { name: "Save changes" }));
-  await waitFor(() => expect(screen.queryByText("Your profile")).toBeNull());
+  expect(await screen.findByText("Saved")).toBeTruthy();
   expect(sent("/profile")[0]!.body).toEqual({
     ...saved,
     name: "Asha",
@@ -469,9 +475,11 @@ function pushable() {
     drop: () => controller.error(new Error("network")),
   };
 }
-const updates = () => [...document.querySelectorAll(".update")].map((e) => e.textContent);
+/** The order card in the chat: there is only ever one for an order. */
+const news = () =>
+  [...document.querySelectorAll(".live-order-news")].map((e) => e.textContent);
 
-test("order updates are pushed into the chat, each one once", async () => {
+test("order updates are pushed into one card in the chat", async () => {
   server.orders = [order];
   const line = pushable();
   server.answers["GET /orders/o1/events"] = line.response;
@@ -480,6 +488,8 @@ test("order updates are pushed into the chat, each one once", async () => {
   expect(screen.queryByText("Order placed")).toBeNull(); // it was placed before
   const scooter = document.querySelector<HTMLElement>(".road span")!;
   expect(scooter.style.left).toBe("10%");
+  const card = screen.getByRole("region", { name: "Order from Dosa Corner" });
+  expect(within(card).getByText("8:35 pm")).toBeTruthy(); // the expected arrival
   line.push(at("PLACED"));
   line.push(at("PLACED", "ACCEPTED"));
   expect(await screen.findByText("Dosa Corner accepted your order.")).toBeTruthy();
@@ -489,7 +499,9 @@ test("order updates are pushed into the chat, each one once", async () => {
   line.push(at("PLACED", "ACCEPTED", "PREPARING", "OUT_FOR_DELIVERY", "DELIVERED"));
   await screen.findByText(/has been delivered/);
   expect(scooter.style.left).toBe("90%");
-  expect(updates()).toHaveLength(4);
+  expect(news()).toEqual(["Your food has been delivered. Enjoy!"]);
+  expect(within(card).getAllByText("8:00 pm")).toHaveLength(5); // every step
+  expect(within(card).queryByText(/Arrives/)).toBeNull();
 });
 
 test("an update that arrives while Genie writes doesn't break the reply", async () => {
@@ -507,7 +519,18 @@ test("an update that arrives while Genie writes doesn't break the reply", async 
   chat.drop(); // before any reply: the message goes back in the box
   await screen.findByRole("alert");
   expect(screen.queryByText("Genie is thinking")).toBeNull();
-  expect(updates()).toEqual(["Dosa Corner accepted your order."]);
+  expect(news()).toEqual(["Dosa Corner accepted your order."]);
+});
+
+test("a new chat keeps the card of an order on its way", async () => {
+  server.orders = [order];
+  server.history.messages = [{ role: "user", text: "a dosa", tools: [] }];
+  const user = userEvent.setup();
+  render(<App />);
+  await user.click(await screen.findByRole("button", { name: "New chat" }));
+  await screen.findByRole("heading", { name: /^Hey/ });
+  expect(news()).toEqual(["Your order from Dosa Corner is placed."]);
+  expect(screen.queryByRole("button", { name: "New chat" })).toBeNull();
 });
 
 test("tracking carries on after the connection drops", async () => {
@@ -525,16 +548,17 @@ test("tracking carries on after the connection drops", async () => {
   await waitFor(() => expect(lines).toHaveLength(0));
   second.push(at("PLACED", "ACCEPTED", "PREPARING"));
   await screen.findByText("Your food is being prepared.");
-  expect(updates()).toHaveLength(2);
+  expect(news()).toEqual(["Your food is being prepared."]);
 }, 10_000);
 
 test("offers the usual order only when it can be ordered", async () => {
-  const usual = { restaurant, can_order_now: true };
+  const usual = { restaurant, items: [line], total: 200, can_order_now: true };
   server.answers["GET /orders/usual"] = () => Response.json(usual);
   server.answers["POST /chat"] = () => stream(events(done));
   const user = userEvent.setup();
   const { unmount } = render(<App />);
-  await user.click(await screen.findByText("Your usual from Dosa Corner?"));
+  expect(await screen.findByText("1 × Masala Dosa, ₹200")).toBeTruthy();
+  await user.click(screen.getByText("Your usual from Dosa Corner?"));
   expect(sent("/chat")[0]!.body).toEqual({ message: "My usual, please" });
   unmount();
   usual.can_order_now = false;
@@ -867,7 +891,10 @@ test("a saved profile changes the kinds of food on offer", async () => {
   render(<App />);
   await screen.findByRole("button", { name: /Seafood/ });
   await user.click(screen.getByRole("button", { name: "Profile" }));
-  await user.click(await screen.findByRole("button", { name: /Save/ }));
+  await user.type(await screen.findByLabelText("Your name (optional)"), "Asha");
+  await user.click(screen.getByRole("button", { name: /Save/ }));
+  await screen.findByText("Saved");
+  await user.click(screen.getByRole("button", { name: "Genie chat" }));
   await waitFor(() => expect(screen.queryByRole("button", { name: /Seafood/ })).toBeNull());
   expect(screen.getByText("Dinner for two, not too spicy")).toBeTruthy();
 });
@@ -1117,4 +1144,151 @@ test.each([
   ["2026-01-15T18:30:00Z", "dinner"], // midnight
 ])("at %s people eat %s", (now, expected) => {
   expect(meal(new Date(now))).toBe(expected);
+});
+
+describe("the profile page", () => {
+  const openProfile = async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await user.click(await screen.findByRole("button", { name: "Profile" }));
+    await screen.findByRole("heading", { name: "Asha Rao" });
+    return user;
+  };
+  const press = (user: Awaited<ReturnType<typeof openProfile>>, name: string | RegExp) =>
+    user.click(screen.getByRole("button", { name }));
+  const openOrders = async () => {
+    const user = await openProfile();
+    await press(user, "Your orders");
+    return user;
+  };
+  const list =
+    (total: number, ...orders: Order[]) =>
+    () =>
+      Response.json({ total, orders });
+  const FIRST_PAGE = "GET /orders?limit=10&offset=0";
+  const delivered: Order = { ...at("PLACED", "DELIVERED"), id: "o2", can_cancel: false };
+
+  test("Save only works once something has changed", async () => {
+    const user = await openProfile();
+    expect(screen.getByText("AR")).toBeTruthy(); // initials
+    const save = screen.getByRole<HTMLButtonElement>("button", { name: "Save changes" });
+    expect(save.disabled).toBe(true);
+    await user.click(screen.getByLabelText("Soy"));
+    expect(save.disabled).toBe(false);
+    await user.click(screen.getByLabelText("Soy"));
+    expect(save.disabled).toBe(true);
+  });
+
+  test("leaving with unsaved changes asks first", async () => {
+    const user = await openProfile();
+    await user.click(screen.getByLabelText("Soy"));
+    for (const away of ["Genie chat", "Your orders", "Log out"]) {
+      await press(user, away);
+      expect(screen.getByText("Leave without saving?")).toBeTruthy();
+      await press(user, "Keep editing");
+      expect(screen.getByLabelText<HTMLInputElement>("Soy").checked).toBe(true);
+    }
+    await press(user, "Genie chat");
+    await press(user, "Leave");
+    expect(screen.queryByRole("heading", { name: "Asha Rao" })).toBeNull();
+    await press(user, "Profile"); // nothing was kept or sent
+    expect((await screen.findByLabelText<HTMLInputElement>("Soy")).checked).toBe(false);
+    expect(sent("/profile")).toEqual([]);
+  });
+
+  test("a refused change is explained and kept", async () => {
+    server.answers["PATCH /profile"] = () => fail(422, "invalid_input", "Too long.");
+    const user = await openProfile();
+    await user.click(screen.getByLabelText("Soy"));
+    await press(user, "Save changes");
+    expect((await screen.findByRole("alert")).textContent).toBe("Too long.");
+    expect(screen.getByLabelText<HTMLInputElement>("Soy").checked).toBe(true);
+  });
+
+  test("lists orders in pages, with details", async () => {
+    server.answers[FIRST_PAGE] = list(2, delivered);
+    server.answers["GET /orders?limit=10&offset=1"] = list(2, delivered, {
+      ...delivered,
+      id: "o3",
+      restaurant_name: "Idli House",
+    });
+    const user = await openOrders();
+    await screen.findByRole("heading", { name: "Dosa Corner" });
+    expect(screen.queryByText("12 MG Road")).toBeNull();
+    await press(user, "See details");
+    expect(screen.getByText("12 MG Road")).toBeTruthy();
+    await press(user, "Show more");
+    await screen.findByRole("heading", { name: "Idli House" });
+    expect(screen.getAllByRole("heading", { name: "Dosa Corner" })).toHaveLength(1);
+    expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  test("says so when there are no orders, or they can't be read", async () => {
+    server.answers[FIRST_PAGE] = () => fail(500, "internal", "Oops");
+    const user = await openOrders();
+    await screen.findByText(/couldn’t be read/);
+    server.answers[FIRST_PAGE] = list(0);
+    await press(user, "Try again");
+    expect(await screen.findByText("No orders yet")).toBeTruthy();
+  });
+
+  test("Order again fills the cart, shows today's price and orders nothing", async () => {
+    server.answers[FIRST_PAGE] = list(1, { ...delivered, total: 180 });
+    server.answers["POST /orders/o2/again"] = () => Response.json(cart);
+    const user = await openOrders();
+    await user.click(await screen.findByRole("button", { name: /^Order again/ }));
+    expect(await screen.findByText(/Today it costs ₹200, then it was ₹180/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review order" })).toBeTruthy();
+    expect(sent("/orders/o2/again")[0]!.body).toEqual({ replace_cart: false });
+    expect(sent("/orders")).toEqual([]);
+  });
+
+  test("Order again asks before it replaces a cart", async () => {
+    server.cart = { ...cart, restaurant: { ...restaurant, name: "Wok Box" } };
+    server.answers[FIRST_PAGE] = list(1, delivered);
+    server.answers["POST /orders/o2/again"] = () =>
+      sent("/orders/o2/again").at(-1)!.body.replace_cart
+        ? Response.json(cart)
+        : fail(409, "cart_not_empty", "Your cart has dishes from Wok Box.");
+    const user = await openOrders();
+    await user.click(await screen.findByRole("button", { name: /^Order again/ }));
+    await screen.findByText(/dishes from Wok Box/);
+    await press(user, "Keep my cart");
+    expect(sent("/orders/o2/again")).toHaveLength(1);
+    await press(user, /^Order again/);
+    await user.click(await screen.findByRole("button", { name: "Replace" }));
+    expect(await screen.findByText(/In your cart for ₹200/)).toBeTruthy();
+  });
+
+  test("Order again says which dish no longer fits", async () => {
+    server.answers[FIRST_PAGE] = list(1, delivered);
+    server.answers["POST /orders/o2/again"] = () =>
+      fail(409, "dish_blocked", "D1", { dish_id: "D1", reasons: ["allergen:soy"] });
+    const user = await openOrders();
+    await user.click(await screen.findByRole("button", { name: /^Order again/ }));
+    const why = await screen.findByText(/Masala Dosa no longer fits your profile/);
+    expect(why.textContent).toContain("Contains soy.");
+  });
+
+  test("cancelling an older order leaves the followed one alone", async () => {
+    server.orders = [order];
+    const older = { ...order, id: "o9", restaurant_name: "Idli House" };
+    server.answers[FIRST_PAGE] = list(2, order, older);
+    server.answers["POST /orders/o9/cancel"] = () =>
+      Response.json({ ...older, status: "CANCELLED", can_cancel: false });
+    const user = await openOrders();
+    const row = (await screen.findByRole("heading", { name: "Idli House" })).closest("li")!;
+    await user.click(within(row).getByRole("button", { name: "Cancel order" }));
+    expect(await within(row).findByText("Cancelled")).toBeTruthy();
+    expect(screen.getByText("Your order from Dosa Corner")).toBeTruthy();
+    expect(news()).toEqual(["Your order from Dosa Corner is placed."]);
+  });
+});
+
+test("dates are shown as in India", () => {
+  const now = new Date("2026-01-15T20:00:00Z"); // 1:30 am on the 16th
+  expect(dayOf("2026-01-15T19:00:00Z", now)).toBe("Today");
+  expect(dayOf("2026-01-15T14:30:00Z", now)).toBe("Yesterday");
+  expect(dayOf("2026-01-10T14:30:00Z", now)).toMatch(/10 Jan/);
+  expect(dayOf("2025-12-31T14:30:00Z", now)).toMatch(/2025/);
 });
