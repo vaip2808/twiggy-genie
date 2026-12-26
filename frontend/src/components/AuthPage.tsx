@@ -34,19 +34,17 @@ export function AuthPage({ notice, onSignIn }: Props) {
 
   return (
     <main className="auth">
-      <section className="auth-pitch">
-        <FoodVideo />
-        <p className="brand">
-          <Logo />
+      <FoodVideo />
+      <p className="brand">
+        <Logo />
+      </p>
+      <div className="auth-message">
+        <h1>Say what you’re hungry for.</h1>
+        <p className="auth-promise">
+          Genie finds a dish that fits your diet and fills your tiffin. Nothing is ordered
+          until you say yes.
         </p>
-        <div className="auth-message">
-          <h1>Say what you’re hungry for.</h1>
-          <p className="auth-promise">
-            Genie finds a dish that fits your diet and fills your tiffin. Nothing is ordered
-            until you say yes.
-          </p>
-        </div>
-      </section>
+      </div>
       <div className="auth-form">
         {isNew ? (
           <SignUp email={email} onEmail={setEmail} onSignIn={onSignIn} />

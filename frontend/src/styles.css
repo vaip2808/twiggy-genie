@@ -234,86 +234,77 @@ legend {
   clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
-/* Log in and sign up */
+/* Log in and sign up: the food fills the screen, and the form sits low in the middle. */
 .auth {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  min-height: 100dvh;
-  padding: 1rem;
-}
-.auth-pitch {
   --focus: var(--white);
+  position: relative;
+  isolation: isolate;
   display: flex;
   flex-direction: column;
-  gap: clamp(2rem, 9vh, 6rem);
-  position: sticky;
-  top: 1rem;
-  height: calc(100dvh - 2rem);
-  border-radius: var(--round);
-  padding: clamp(1.5rem, 3.75vw, 3.75rem);
-  overflow: hidden;
-  background: var(--orange);
+  align-items: center;
+  min-height: 100dvh;
+  padding: 1.5rem 1.5rem clamp(1.5rem, 6vh, 4rem);
   color: var(--white);
 }
-.auth-pitch > * {
-  position: relative;
-  max-width: 45rem;
+.auth > .brand {
+  align-self: flex-start;
 }
-.auth-pitch .logo-tile {
-  background: rgb(255 255 255 / 0.15);
+.auth > .brand .logo-tile {
+  background: rgb(255 255 255 / 0.2);
 }
 .auth-message {
   display: grid;
-  gap: 1.875rem;
+  gap: 0.5rem;
+  margin: auto 0 1.5rem;
+  padding-top: 1.5rem;
+  text-align: center;
+  text-wrap: balance;
 }
-.auth-pitch h1 {
-  font: 700 clamp(2.25rem, 3.2vw, 3.25rem) / 1.2 var(--text);
+.auth-message h1 {
+  font: 700 clamp(2rem, 3.2vw, 3rem) / 1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .auth-promise {
-  color: #ffe6d5;
-  font-size: 1.25rem;
+  max-width: 40rem;
+  font-size: 1.0625rem;
   font-weight: 500;
-  letter-spacing: 0;
 }
-/* The cooking fills the panel, and the colour above it keeps the words readable. */
-.auth-pitch .auth-video {
-  position: absolute;
-  inset: 0;
-  max-width: none;
+/* It stays in place when a long form scrolls. The shade keeps the words readable. */
+.auth-video video,
+.auth-video::after {
+  position: fixed;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100lvh;
+}
+.auth-video video {
+  object-fit: cover;
 }
 .auth-video::after {
   content: "";
-  position: absolute;
-  inset: 0;
   background: linear-gradient(
-    rgb(124 45 18 / 0.96),
-    rgb(134 48 18 / 0.9) 42%,
-    rgb(154 52 18 / 0) 76%
+    rgb(40 18 8 / 0.78),
+    rgb(40 18 8 / 0.68) 38%,
+    rgb(40 18 8 / 0.1) 62%
   );
-}
-.auth-video video {
-  display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 .auth-video button {
   position: absolute;
-  z-index: 1;
-  right: 1.25rem;
-  bottom: 1.25rem;
+  top: 1.5rem;
+  right: 1.5rem;
   min-height: 2.75rem;
   padding: 0 1.125rem;
   border: 0;
   border-radius: 0.75rem;
-  background: rgb(50 28 14 / 0.75);
+  background: rgb(255 255 255 / 0.2);
   color: var(--white);
   font-size: 0.9375rem;
   font-weight: 500;
 }
 .auth-video button:hover {
-  background: rgb(50 28 14 / 0.95);
+  background: rgb(255 255 255 / 0.3);
 }
 .auth-form form,
 .signup-fields {
@@ -321,16 +312,17 @@ legend {
   gap: 1.25rem;
 }
 .auth-form {
-  align-self: center;
-  justify-self: center;
-  width: calc(100% - 3rem);
-  max-width: 35rem;
-  margin: 1.5rem 0;
-  padding: clamp(1.5rem, 2.5vw, 2.5rem);
-  border: 1px solid var(--line);
+  --focus: var(--orange);
+  width: 100%;
+  max-width: 28rem;
+  padding: clamp(1.25rem, 2.5vw, 2rem);
   border-radius: var(--round);
   background: var(--white);
-  box-shadow: var(--shadow);
+  color: var(--ink);
+  box-shadow: 0 1rem 3rem rgb(40 18 8 / 0.35);
+}
+.auth-form:has(.signup) {
+  max-width: 35rem;
 }
 .auth-form header {
   margin-bottom: 0.625rem;
@@ -339,7 +331,7 @@ legend {
 .auth-form h2 {
   margin-bottom: 0.3125rem;
   color: var(--ink);
-  font: 700 2rem/1.2 var(--text);
+  font: 700 1.625rem/1.2 var(--text);
   letter-spacing: -0.02em;
 }
 .password,
@@ -387,8 +379,8 @@ legend {
   min-height: 3.75rem;
 }
 .auth-switch {
-  margin-top: 1.75rem;
-  padding-top: 1.25rem;
+  margin-top: 1.25rem;
+  padding-top: 1rem;
   border-top: 1px solid var(--line);
   color: var(--ink-soft);
   text-align: center;
@@ -2207,52 +2199,28 @@ button.tier:hover {
   right: 0;
 }
 
-/* Phones and short screens: the food starts below the words. */
-@media (max-width: 56rem), (max-height: 48rem) {
-  .auth-video video {
-    position: absolute;
-    bottom: 0;
-    height: 56%;
+/* Phones and short screens: less to read, so the form fits. */
+@media (max-width: 40rem), (max-height: 48rem) {
+  .auth {
+    padding: 1rem;
   }
-  .auth-video::after {
-    background: linear-gradient(
-      rgb(124 45 18) 45%,
-      rgb(124 45 18 / 0.75) 58%,
-      rgb(124 45 18 / 0) 82%
-    );
+  .auth-video button {
+    top: 1rem;
+    right: 1rem;
+  }
+  .auth-message {
+    margin-bottom: 1rem;
+    padding-top: 1rem;
+  }
+  .auth-message h1 {
+    font-size: 1.75rem;
+  }
+  .auth-promise {
+    display: none;
   }
 }
 
 @media (max-width: 56rem) {
-  .auth {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto 1fr;
-  }
-  .auth-pitch {
-    position: relative;
-    height: auto;
-    min-height: 32rem;
-    gap: 1.5rem;
-  }
-  .auth-message {
-    gap: 1.25rem;
-  }
-  .auth-pitch h1 {
-    font-size: 2.75rem;
-  }
-  .auth-promise {
-    font-size: 1.0625rem;
-  }
-  .auth-form {
-    align-self: start;
-  }
-  /* The steps need the room more than the food does. */
-  .auth:has(.signup) .auth-pitch {
-    min-height: 15rem;
-  }
-  .auth:has(.signup) .auth-promise {
-    display: none;
-  }
   .top {
     gap: 0.75rem;
     min-height: 4.25rem;
